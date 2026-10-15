@@ -14,6 +14,7 @@
     .room-players{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:7px}.room-players li{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:9px;padding:10px;background:#1d2a3a}.seat-label{font-size:.8rem;color:var(--muted);margin-right:6px}.status-text{font-size:.82rem;color:var(--muted)}.room-code{font-size:1.2rem;letter-spacing:.16em;font-weight:850;color:var(--gold)}
     .board-wrap{width:100%;max-width:650px;margin:14px auto 0}.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;aspect-ratio:1}.cell{min-width:0;position:relative;border:1px solid #52657a;border-radius:7px;background:#d8e1e5;color:#182332;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;aspect-ratio:1}.cell:nth-child(odd){background:#b4c4ce}.cell:hover{filter:brightness(1.07)}.cell:focus-visible{outline:3px solid var(--gold);outline-offset:1px}.cell.selected{outline:3px solid #ffca62;outline-offset:-3px;z-index:2}.cell.legal{box-shadow:inset 0 0 0 4px #52c5a1;background:#c4f0df}.cell.target{box-shadow:inset 0 0 0 4px #ff7777;background:#f8d6d6}.cell.center-goal:not(.legal):not(.target){box-shadow:inset 0 0 0 3px #d9a441}.cell:disabled{cursor:default;opacity:1}.piece{display:flex;flex-direction:column;align-items:center;justify-content:center;width:90%;height:90%;border:2px solid var(--owner);border-radius:7px;background:#fff;color:#17202c;font-weight:850;line-height:1;box-shadow:0 2px 4px #0003;pointer-events:none}.piece .rank{font-size:clamp(.8rem,2.5vw,1.55rem)}.piece .suit{font-size:clamp(.65rem,1.7vw,1rem);margin-top:3px}.piece .owner-mark{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.38rem,1vw,.65rem);margin-top:3px;color:#465363}.piece.queen{border-width:3px;background:#fff4cf}.piece.queen .rank{font-size:clamp(.85rem,2.5vw,1.5rem)}.s-spades .suit{color:#202b39}.s-hearts .suit{color:#d63b50}.s-clubs .suit{color:#26765d}.s-diamonds .suit{color:#2e74ce}
     .legend{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:11px}.legend span{padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.78rem}.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.player{padding:10px;border:1px solid var(--line);border-radius:10px;background:#1d2a3a;min-width:0}.player.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.player.out{opacity:.48;filter:grayscale(1)}.player strong{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}.player small{display:block;color:var(--muted);margin-top:5px;line-height:1.4}.dot{width:11px;height:11px;flex:0 0 11px;border-radius:3px;display:inline-block}.phase-title{font-size:1.15rem;font-weight:800;margin:12px 0 4px}.hand{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 12px;min-height:48px}.hand-card{width:48px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:7px;border:2px solid #d2dbe3;background:#f5f7fa;color:#17202c;font-weight:850;cursor:pointer}.hand-card .small-suit{font-size:1.15rem}.hand-card.red{color:#d63b50}.hand-card.selected{outline:3px solid var(--gold);outline-offset:2px;transform:translateY(-3px)}.hand-card:disabled{opacity:.52;cursor:default}.log{height:220px;overflow:auto;background:#101923;border:1px solid var(--line);border-radius:9px;padding:9px;font-size:.82rem;line-height:1.5}.log p{margin:0 0 6px;padding-bottom:5px;border-bottom:1px solid #253344;overflow-wrap:anywhere}.grave{font-size:.83rem;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}.rule-banner{margin:10px 0;padding:10px 12px;border:1px solid #d9a441;background:#4b391a;color:#ffe2a0;border-radius:10px;font-weight:750;font-size:.9rem;line-height:1.45}.end-banner{margin-top:12px;padding:12px;border:1px solid var(--accent);border-radius:10px;line-height:1.55}.footer-note{max-width:1250px;margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:.78rem;line-height:1.6}
+    .owner-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:9px;min-width:0}.owner-legend-label{font-size:.72rem;color:var(--muted);white-space:nowrap}.owner-key{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:4px 7px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.75rem;white-space:nowrap}.owner-key i{display:inline-block;width:12px;height:12px;flex:0 0 12px;border:3px solid var(--player-color);border-radius:3px;background:#fff}.suit-legend{margin-top:5px}.piece{border-width:3px;box-shadow:0 0 0 1px #fff,0 2px 4px #0003}
     @media(max-width:850px){main{grid-template-columns:1fr;max-width:700px}.panel{padding:11px}.board{gap:3px}.cell{border-radius:5px}.log{height:170px}}
     @media(max-width:380px){main{padding:7px}.panel{padding:9px}.board{gap:2px}.cell{border-radius:3px}.piece{border-width:1px}.piece.queen{border-width:2px}.player{padding:8px}.hand-card{width:43px;height:58px}.form-row{flex-wrap:wrap}}
 
@@ -34,14 +35,16 @@
       #gamePanel .cell{border-radius:3px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
       #gamePanel .cell.legal{box-shadow:inset 0 0 0 2px #20a77e}
       #gamePanel .cell.target{box-shadow:inset 0 0 0 2px #e34e57}
-      #gamePanel .piece{width:94%;height:94%;border-radius:4px;border-width:1px}
-      #gamePanel .piece.queen{border-width:2px}
+      #gamePanel .piece{width:94%;height:94%;border-radius:4px;border-width:3px}
+      #gamePanel .piece.queen{border-width:4px}
       #gamePanel .piece .rank,#gamePanel .piece.queen .rank{font-size:clamp(.78rem,4.9vw,1.3rem)}
       #gamePanel .piece .suit{font-size:clamp(.65rem,4vw,1rem);margin-top:1px}
       #gamePanel .piece .owner-mark{display:none}
-      #gamePanel .legend{order:3;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:7px;padding-bottom:2px}
-      #gamePanel .legend span{flex:0 0 auto;padding:4px 7px;font-size:.7rem}
-      #players{order:4;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0 2px}
+      #gamePanel .owner-legend{order:3;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:7px;padding-bottom:2px;scrollbar-width:thin}
+      #gamePanel .owner-key{padding:4px 6px;font-size:.7rem}
+      #gamePanel .suit-legend{order:4;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:4px;padding-bottom:2px}
+      #gamePanel .suit-legend span{flex:0 0 auto;padding:4px 7px;font-size:.68rem}
+      #players{order:5;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0 2px}
       #players .player{padding:6px;border-radius:8px}
       #players .player strong{font-size:.78rem;gap:5px}
       #players .player small{font-size:.68rem;margin-top:3px;line-height:1.3}
@@ -105,7 +108,8 @@
     <div id="ruleBanner" class="rule-banner">クイーンが中央マス（4行4列）へ移動するか、ゴーレムを5体そろえると即勝利です。</div>
     <div id="players" class="players"></div>
     <div class="board-wrap"><div id="board" class="board" aria-label="7×7の盤面"></div></div>
-    <div class="legend"><span>♠ スペード</span><span>♥ ハート</span><span>♣ クラブ</span><span>♦ ダイヤ</span><span>金枠：中央の勝利マス</span></div>
+    <div id="ownerLegend" class="owner-legend" aria-label="駒の縁の色と持ち主"><span class="owner-legend-label">縁色＝持ち主</span></div>
+    <div class="legend suit-legend"><span>記号の色・マーク＝カードのスート</span><span>金枠：中央の勝利マス</span></div>
     <div id="gameRoomBar" class="state" style="margin-top:12px"><span class="small muted">ルーム <strong id="activeRoomCode" class="room-code" style="font-size:.95rem;letter-spacing:.08em"></strong></span><button id="exitGame" class="btn">退出</button></div>
     <div id="endBanner" class="end-banner hidden"></div>
   </section>
@@ -158,6 +162,8 @@
   let noticeTimer = null;
   const SUIT_SYMBOL = {spades:'♠',hearts:'♥',clubs:'♣',diamonds:'♦'};
   const SUIT_COLOR = {spades:'#34465e',hearts:'#d94b5c',clubs:'#22936d',diamonds:'#397bd3'};
+  // Owner colors are tied to player seats, not to the card's suit.
+  const PLAYER_COLOR = {0:'#2878f0',1:'#e04457',2:'#159a65',3:'#8757e5'};
   const PHASE = {setup:'準備',draw:'ドロー',golemMove:'ゴーレム移動',queenMove:'クイーン移動',summon:'召喚',over:'終了'};
 
   // Reuse the same controls on desktop and mobile instead of duplicating event handlers.
@@ -306,8 +312,17 @@
       const active = p.id === gameState.turn && !gameState.over;
       d.className = 'player' + (active ? ' active' : '') + (!p.alive ? ' out' : '');
       const status = !p.alive ? `脱落（第${p.eliminatedOnTurn ?? '?'}ターン目）` : (p.isHuman ? 'プレイヤー' : 'CPU');
-      d.innerHTML = `<strong><i class="dot" style="background:${SUIT_COLOR[p.suit] || '#8795a5'}"></i>${escapeHtml(p.name)} ${SUIT_SYMBOL[p.suit] || ''}</strong><small>${status} · 手札 ${p.handCount}枚 · ゴーレム ${p.golemCount}体</small>`;
+      d.innerHTML = `<strong><i class="dot" style="background:${PLAYER_COLOR[p.id] || '#8795a5'}"></i>${escapeHtml(p.name)} ${SUIT_SYMBOL[p.suit] || ''}</strong><small>${status} · 手札 ${p.handCount}枚 · ゴーレム ${p.golemCount}体</small>`;
       $('players').appendChild(d);
+    });
+    const legend = $('ownerLegend');
+    legend.innerHTML = '<span class="owner-legend-label">縁色＝持ち主</span>';
+    gameState.players.forEach((p) => {
+      const item = document.createElement('span');
+      item.className = 'owner-key';
+      item.style.setProperty('--player-color', PLAYER_COLOR[p.id] || '#8795a5');
+      item.innerHTML = `<i aria-hidden="true"></i>${escapeHtml(p.name)}`;
+      legend.appendChild(item);
     });
   }
 
@@ -326,7 +341,7 @@
       if (p) {
         const piece = document.createElement('div');
         piece.className = `piece ${p.type==='queen'?'queen':''} s-${p.suit}`;
-        piece.style.setProperty('--owner', SUIT_COLOR[p.suit] || '#52657a');
+        piece.style.setProperty('--owner', PLAYER_COLOR[p.owner] || '#52657a');
         piece.innerHTML = `<span class="rank">${escapeHtml(p.rank)}</span><span class="suit">${SUIT_SYMBOL[p.suit] || ''}</span><span class="owner-mark">${escapeHtml(p.ownerName)}</span>`;
         cell.appendChild(piece);
       }
