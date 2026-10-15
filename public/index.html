@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101722">
   <title>クイーンズゴーレム オンライン</title>
   <style>
@@ -16,6 +16,66 @@
     .legend{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:11px}.legend span{padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.78rem}.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.player{padding:10px;border:1px solid var(--line);border-radius:10px;background:#1d2a3a;min-width:0}.player.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.player.out{opacity:.48;filter:grayscale(1)}.player strong{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}.player small{display:block;color:var(--muted);margin-top:5px;line-height:1.4}.dot{width:11px;height:11px;flex:0 0 11px;border-radius:3px;display:inline-block}.phase-title{font-size:1.15rem;font-weight:800;margin:12px 0 4px}.hand{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 12px;min-height:48px}.hand-card{width:48px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:7px;border:2px solid #d2dbe3;background:#f5f7fa;color:#17202c;font-weight:850;cursor:pointer}.hand-card .small-suit{font-size:1.15rem}.hand-card.red{color:#d63b50}.hand-card.selected{outline:3px solid var(--gold);outline-offset:2px;transform:translateY(-3px)}.hand-card:disabled{opacity:.52;cursor:default}.log{height:220px;overflow:auto;background:#101923;border:1px solid var(--line);border-radius:9px;padding:9px;font-size:.82rem;line-height:1.5}.log p{margin:0 0 6px;padding-bottom:5px;border-bottom:1px solid #253344;overflow-wrap:anywhere}.grave{font-size:.83rem;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}.rule-banner{margin:10px 0;padding:10px 12px;border:1px solid #d9a441;background:#4b391a;color:#ffe2a0;border-radius:10px;font-weight:750;font-size:.9rem;line-height:1.45}.end-banner{margin-top:12px;padding:12px;border:1px solid var(--accent);border-radius:10px;line-height:1.55}.footer-note{max-width:1250px;margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:.78rem;line-height:1.6}
     @media(max-width:850px){main{grid-template-columns:1fr;max-width:700px}.panel{padding:11px}.board{gap:3px}.cell{border-radius:5px}.log{height:170px}}
     @media(max-width:380px){main{padding:7px}.panel{padding:9px}.board{gap:2px}.cell{border-radius:3px}.piece{border-width:1px}.piece.queen{border-width:2px}.player{padding:8px}.hand-card{width:43px;height:58px}.form-row{flex-wrap:wrap}}
+
+    /* Smartphone-focused layout: keep the board near the top and controls reachable. */
+    .mobile-dock{display:none}
+    @media(max-width:850px){
+      body.playing{padding-bottom:calc(43vh + env(safe-area-inset-bottom, 0px));padding-bottom:calc(43dvh + env(safe-area-inset-bottom, 0px))}
+      header{padding:12px 10px 6px}
+      header p{font-size:.8rem;margin-top:4px}
+      h1{font-size:1.35rem}
+      main{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:7px;max-width:650px}
+      .panel{padding:8px;border-radius:12px}
+      #gamePanel{display:flex;flex-direction:column}
+      #gamePanel > .state:first-child{order:0;gap:6px;font-size:.88rem}
+      #ruleBanner{order:1;margin:6px 0;padding:6px 8px;font-size:.76rem;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+      #gamePanel .board-wrap{order:2;width:min(100%,620px);margin:7px auto 0}
+      #gamePanel .board{gap:2px;width:100%;touch-action:manipulation}
+      #gamePanel .cell{border-radius:3px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+      #gamePanel .cell.legal{box-shadow:inset 0 0 0 2px #20a77e}
+      #gamePanel .cell.target{box-shadow:inset 0 0 0 2px #e34e57}
+      #gamePanel .piece{width:94%;height:94%;border-radius:4px;border-width:1px}
+      #gamePanel .piece.queen{border-width:2px}
+      #gamePanel .piece .rank,#gamePanel .piece.queen .rank{font-size:clamp(.78rem,4.9vw,1.3rem)}
+      #gamePanel .piece .suit{font-size:clamp(.65rem,4vw,1rem);margin-top:1px}
+      #gamePanel .piece .owner-mark{display:none}
+      #gamePanel .legend{order:3;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:7px;padding-bottom:2px}
+      #gamePanel .legend span{flex:0 0 auto;padding:4px 7px;font-size:.7rem}
+      #players{order:4;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0 2px}
+      #players .player{padding:6px;border-radius:8px}
+      #players .player strong{font-size:.78rem;gap:5px}
+      #players .player small{font-size:.68rem;margin-top:3px;line-height:1.3}
+      #gameRoomBar{order:6;margin-top:5px!important}
+      #endBanner{order:5;margin-top:7px;padding:9px}
+      #actionPanel{margin-bottom:8px}
+      #actionPanel > .state{display:none}
+      #actionPanel .subhead{margin:12px 0 5px}
+      #actionPanel .log{height:145px;font-size:.78rem}
+      .mobile-dock{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:7px 9px calc(7px + env(safe-area-inset-bottom, 0px));max-height:43vh;max-height:43dvh;overflow-y:auto;overscroll-behavior:contain;background:rgba(16,23,34,.97);border-top:1px solid #45556b;box-shadow:0 -8px 22px #0008;backdrop-filter:blur(10px)}
+      body:not(.playing) .mobile-dock{display:none}
+      #mobileStatusMount .state{margin:0;min-height:24px}
+      #mobileStatusMount .pill{font-size:.72rem;padding:4px 7px}
+      #mobilePhaseMount .phase-title{font-size:.94rem;line-height:1.2;margin:0}
+      #mobileInstructionMount .help{font-size:.75rem;line-height:1.32;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+      #mobileHandTitleMount h3{font-size:.8rem;margin:1px 0 0}
+      #mobileHandMount .hand{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0;min-height:0;padding:3px 2px 6px;scrollbar-width:thin;overscroll-behavior-x:contain}
+      #mobileHandMount .hand-card{flex:0 0 43px;width:43px;height:53px;border-radius:6px;font-size:.9rem;touch-action:manipulation}
+      #mobileHandMount .hand-card .small-suit{font-size:1rem}
+      #mobileHandHelpMount .help{font-size:.72rem;line-height:1.25;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+      #mobileButtonsMount .buttons{display:flex;gap:7px}
+      #mobileButtonsMount .btn{min-height:42px;padding:8px 11px;font-size:.86rem;touch-action:manipulation}
+      #mobileButtonsMount #skipBtn{flex:1}
+      .footer-note{padding:0 10px 16px;font-size:.72rem}
+    }
+    @media(max-width:380px){
+      header{padding-top:9px}
+      #gamePanel .piece .owner-mark{display:none}
+      #players .player strong{font-size:.72rem}
+      #players .player small{font-size:.64rem}
+      #mobileHandMount .hand-card{flex-basis:39px;width:39px;height:49px}
+      .mobile-dock{gap:3px}
+    }
+    @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
   </style>
 </head>
 <body>
@@ -46,7 +106,7 @@
     <div id="players" class="players"></div>
     <div class="board-wrap"><div id="board" class="board" aria-label="7×7の盤面"></div></div>
     <div class="legend"><span>♠ スペード</span><span>♥ ハート</span><span>♣ クラブ</span><span>♦ ダイヤ</span><span>金枠：中央の勝利マス</span></div>
-    <div class="state" style="margin-top:12px"><span class="small muted">ルーム <strong id="activeRoomCode" class="room-code" style="font-size:.95rem;letter-spacing:.08em"></strong></span><button id="exitGame" class="btn">退出</button></div>
+    <div id="gameRoomBar" class="state" style="margin-top:12px"><span class="small muted">ルーム <strong id="activeRoomCode" class="room-code" style="font-size:.95rem;letter-spacing:.08em"></strong></span><button id="exitGame" class="btn">退出</button></div>
     <div id="endBanner" class="end-banner hidden"></div>
   </section>
 
@@ -62,6 +122,15 @@
     <h3 class="subhead">墓地</h3><div id="grave" class="grave">墓地は空です。</div>
   </section>
 </main>
+<div id="mobileDock" class="mobile-dock" aria-label="スマートフォン用の操作パネル">
+  <div id="mobileStatusMount"></div>
+  <div id="mobilePhaseMount"></div>
+  <div id="mobileInstructionMount"></div>
+  <div id="mobileHandTitleMount"></div>
+  <div id="mobileHandMount"></div>
+  <div id="mobileHandHelpMount"></div>
+  <div id="mobileButtonsMount"></div>
+</div>
 <p class="footer-note">各ターンはドロー → ゴーレム移動 → クイーン移動 → 召喚。生存プレイヤー数に応じてゴーレムの最大移動回数が変わります。詳しいルールは「ルール」から確認できます。</p>
 
 <div id="rulesDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" style="position:fixed;inset:0;z-index:20;background:#07101ce8;overflow:auto;padding:18px;align-items:center;justify-content:center">
@@ -90,6 +159,36 @@
   const SUIT_SYMBOL = {spades:'♠',hearts:'♥',clubs:'♣',diamonds:'♦'};
   const SUIT_COLOR = {spades:'#34465e',hearts:'#d94b5c',clubs:'#22936d',diamonds:'#397bd3'};
   const PHASE = {setup:'準備',draw:'ドロー',golemMove:'ゴーレム移動',queenMove:'クイーン移動',summon:'召喚',over:'終了'};
+
+  // Reuse the same controls on desktop and mobile instead of duplicating event handlers.
+  const mobileControlSlots = [
+    [$('actionPanel').children[0], $('mobileStatusMount')],
+    [$('phaseTitle'), $('mobilePhaseMount')],
+    [$('instruction'), $('mobileInstructionMount')],
+    [$('skipBtn').parentElement, $('mobileButtonsMount')],
+    [$('handCount').parentElement, $('mobileHandTitleMount')],
+    [$('hand'), $('mobileHandMount')],
+    [$('handHelp'), $('mobileHandHelpMount')]
+  ].map(([node, mount], index) => {
+    const marker = document.createComment(`mobile-control-slot-${index}`);
+    node.parentNode.insertBefore(marker, node);
+    return {node, mount, marker};
+  });
+  let controlsInMobileDock = false;
+  function updateMobileControls() {
+    const useDock = window.matchMedia('(max-width: 850px)').matches;
+    if (useDock === controlsInMobileDock) return;
+    if (useDock) {
+      for (const slot of mobileControlSlots) slot.mount.appendChild(slot.node);
+    } else {
+      for (const slot of mobileControlSlots) {
+        if (slot.marker.parentNode) slot.marker.parentNode.insertBefore(slot.node, slot.marker);
+      }
+    }
+    controlsInMobileDock = useDock;
+  }
+  window.addEventListener('resize', updateMobileControls, {passive:true});
+  updateMobileControls();
 
   function showNotice(message, type='success') {
     const el = $('notice');
@@ -150,6 +249,7 @@
 
   function renderVisibility() {
     const started = !!(roomInfo?.started && gameState?.started);
+    document.body.classList.toggle('playing', started);
     $('lobbyPanel').classList.toggle('hidden', started);
     $('gamePanel').classList.toggle('hidden', !started);
     $('actionPanel').classList.toggle('hidden', !started);
