@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101722">
+  <title>クイーンズゴーレム オンライン</title>
+  <style>
+    :root{--bg:#101722;--panel:#182332;--panel2:#202f41;--line:#35465a;--text:#edf3fa;--muted:#aebccd;--accent:#72d4bf;--danger:#ff7777;--gold:#ffd278;--spades:#34465e;--hearts:#d94b5c;--clubs:#22936d;--diamonds:#397bd3}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1c2d40,var(--bg) 65%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{max-width:1250px;margin:auto;padding:20px 16px 12px;text-align:center}h1{margin:0;font-size:clamp(1.5rem,4vw,2.25rem);letter-spacing:.05em}header p{margin:7px 0 0;color:var(--muted);font-size:.92rem}
+    main{max-width:1250px;margin:auto;padding:12px;display:grid;grid-template-columns:minmax(300px,1.06fr) minmax(300px,.94fr);gap:14px;align-items:start}.panel{background:rgba(24,35,50,.96);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 12px 30px #0002;min-width:0}.hidden{display:none!important}
+    .state{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.pill{background:#29394c;border:1px solid #455c73;padding:6px 10px;border-radius:999px;font-size:.83rem}.pill.live{color:var(--accent)}.muted{color:var(--muted)}.help{color:var(--muted);font-size:.9rem;line-height:1.55;margin:8px 0 12px}.small{font-size:.8rem}.subhead{margin:16px 0 6px;font-size:.95rem}.btn{border:1px solid #4a6178;border-radius:9px;background:#2a3a4e;color:var(--text);padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}.btn:hover{background:#354a61}.btn.primary{background:#176d61;border-color:#329b88}.btn.primary:hover{background:#218272}.btn:disabled{opacity:.4;cursor:not-allowed}.buttons{display:flex;flex-wrap:wrap;gap:8px}.field{width:100%;min-width:0;border:1px solid #455c73;border-radius:9px;background:#101923;color:var(--text);padding:10px 12px;font:inherit}.field:focus{outline:2px solid var(--accent);outline-offset:1px}.form-row{display:flex;gap:8px;align-items:center}.form-row>*{min-width:0}.form-row .field{flex:1}.section-rule{border:0;border-top:1px solid var(--line);margin:18px 0}.notice{display:none;margin:10px 0;padding:10px 12px;border:1px solid #455c73;border-radius:9px;line-height:1.5;background:#101923}.notice.show{display:block}.notice.error{border-color:#a85461;color:#ffd8dd}.notice.success{border-color:#329b88;color:#c8fff2}
+    .room-players{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:7px}.room-players li{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:9px;padding:10px;background:#1d2a3a}.seat-label{font-size:.8rem;color:var(--muted);margin-right:6px}.status-text{font-size:.82rem;color:var(--muted)}.room-code{font-size:1.2rem;letter-spacing:.16em;font-weight:850;color:var(--gold)}
+    .board-wrap{width:100%;max-width:650px;margin:14px auto 0}.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;aspect-ratio:1}.cell{min-width:0;position:relative;border:1px solid #52657a;border-radius:7px;background:#d8e1e5;color:#182332;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;aspect-ratio:1}.cell:nth-child(odd){background:#b4c4ce}.cell:hover{filter:brightness(1.07)}.cell:focus-visible{outline:3px solid var(--gold);outline-offset:1px}.cell.selected{outline:3px solid #ffca62;outline-offset:-3px;z-index:2}.cell.legal{box-shadow:inset 0 0 0 4px #52c5a1;background:#c4f0df}.cell.target{box-shadow:inset 0 0 0 4px #ff7777;background:#f8d6d6}.cell.center-goal:not(.legal):not(.target){box-shadow:inset 0 0 0 3px #d9a441}.cell:disabled{cursor:default;opacity:1}.piece{display:flex;flex-direction:column;align-items:center;justify-content:center;width:90%;height:90%;border:2px solid var(--owner);border-radius:7px;background:#fff;color:#17202c;font-weight:850;line-height:1;box-shadow:0 2px 4px #0003;pointer-events:none}.piece .rank{font-size:clamp(.8rem,2.5vw,1.55rem)}.piece .suit{font-size:clamp(.65rem,1.7vw,1rem);margin-top:3px}.piece .owner-mark{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.38rem,1vw,.65rem);margin-top:3px;color:#465363}.piece.queen{border-width:3px;background:#fff4cf}.piece.queen .rank{font-size:clamp(.85rem,2.5vw,1.5rem)}.s-spades .suit{color:#202b39}.s-hearts .suit{color:#d63b50}.s-clubs .suit{color:#26765d}.s-diamonds .suit{color:#2e74ce}
+    .legend{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:11px}.legend span{padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.78rem}.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.player{padding:10px;border:1px solid var(--line);border-radius:10px;background:#1d2a3a;min-width:0}.player.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.player.out{opacity:.48;filter:grayscale(1)}.player strong{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}.player small{display:block;color:var(--muted);margin-top:5px;line-height:1.4}.dot{width:11px;height:11px;flex:0 0 11px;border-radius:3px;display:inline-block}.phase-title{font-size:1.15rem;font-weight:800;margin:12px 0 4px}.hand{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 12px;min-height:48px}.hand-card{width:48px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:7px;border:2px solid #d2dbe3;background:#f5f7fa;color:#17202c;font-weight:850;cursor:pointer}.hand-card .small-suit{font-size:1.15rem}.hand-card.red{color:#d63b50}.hand-card.selected{outline:3px solid var(--gold);outline-offset:2px;transform:translateY(-3px)}.hand-card:disabled{opacity:.52;cursor:default}.log{height:220px;overflow:auto;background:#101923;border:1px solid var(--line);border-radius:9px;padding:9px;font-size:.82rem;line-height:1.5}.log p{margin:0 0 6px;padding-bottom:5px;border-bottom:1px solid #253344;overflow-wrap:anywhere}.grave{font-size:.83rem;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}.rule-banner{margin:10px 0;padding:10px 12px;border:1px solid #d9a441;background:#4b391a;color:#ffe2a0;border-radius:10px;font-weight:750;font-size:.9rem;line-height:1.45}.end-banner{margin-top:12px;padding:12px;border:1px solid var(--accent);border-radius:10px;line-height:1.55}.footer-note{max-width:1250px;margin:0 auto;padding:0 16px 22px;color:var(--muted);font-size:.78rem;line-height:1.6}
+    @media(max-width:850px){main{grid-template-columns:1fr;max-width:700px}.panel{padding:11px}.board{gap:3px}.cell{border-radius:5px}.log{height:170px}}
+    @media(max-width:380px){main{padding:7px}.panel{padding:9px}.board{gap:2px}.cell{border-radius:3px}.piece{border-width:1px}.piece.queen{border-width:2px}.player{padding:8px}.hand-card{width:43px;height:58px}.form-row{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+<header><h1>クイーンズゴーレム</h1><p>オンライン対戦｜7×7の盤面を共有して対戦</p></header>
+<div id="notice" class="notice" role="status" aria-live="polite"></div>
+<main>
+  <section id="lobbyPanel" class="panel">
+    <div class="state"><strong>オンライン対戦ロビー</strong><span id="serverPill" class="pill">接続中…</span></div>
+    <p class="help">ルームを作成してコードを共有するか、友人から受け取ったコードで参加します。対戦開始後、参加していない席はCPUが操作します。</p>
+    <label for="playerName" class="small muted">プレイヤー名（16文字以内）</label>
+    <input id="playerName" class="field" maxlength="16" value="プレイヤー" autocomplete="nickname" style="margin:5px 0 12px">
+    <button id="createRoom" class="btn primary" style="width:100%">新しいルームを作成</button>
+    <hr class="section-rule">
+    <label for="joinCode" class="small muted">参加コード</label>
+    <div class="form-row" style="margin-top:5px"><input id="joinCode" class="field" maxlength="5" placeholder="例：7KQ2B" autocomplete="off"><button id="joinRoom" class="btn">参加</button></div>
+    <div id="roomLobby" class="hidden">
+      <hr class="section-rule">
+      <div class="state"><div><div class="small muted">ルームコード</div><div id="roomCode" class="room-code">-----</div></div><button id="copyCode" class="btn">コードをコピー</button></div>
+      <p id="lobbyHint" class="help">友人が参加するまでお待ちください。</p>
+      <ul id="roomPlayers" class="room-players"></ul>
+      <div class="buttons"><button id="startGame" class="btn primary">対戦開始</button><button id="leaveRoom" class="btn">ルームを退出</button></div>
+    </div>
+  </section>
+
+  <section id="gamePanel" class="panel hidden">
+    <div class="state"><strong>戦場 · 7×7</strong><span id="turnPill" class="pill live">準備中</span></div>
+    <div id="ruleBanner" class="rule-banner">クイーンが中央マス（4行4列）へ移動するか、ゴーレムを5体そろえると即勝利です。</div>
+    <div id="players" class="players"></div>
+    <div class="board-wrap"><div id="board" class="board" aria-label="7×7の盤面"></div></div>
+    <div class="legend"><span>♠ スペード</span><span>♥ ハート</span><span>♣ クラブ</span><span>♦ ダイヤ</span><span>金枠：中央の勝利マス</span></div>
+    <div class="state" style="margin-top:12px"><span class="small muted">ルーム <strong id="activeRoomCode" class="room-code" style="font-size:.95rem;letter-spacing:.08em"></strong></span><button id="exitGame" class="btn">退出</button></div>
+    <div id="endBanner" class="end-banner hidden"></div>
+  </section>
+
+  <section id="actionPanel" class="panel hidden">
+    <div class="state"><strong>アクション</strong><span id="phasePill" class="pill">準備</span></div>
+    <div id="phaseTitle" class="phase-title">ゲーム開始</div>
+    <p id="instruction" class="help">対戦を開始してください。</p>
+    <div class="buttons"><button id="skipBtn" class="btn" disabled>スキップ</button><button id="rulesBtn" class="btn">ルール</button></div>
+    <h3 class="subhead">あなたの手札 <span id="handCount" class="muted"></span></h3>
+    <div id="hand" class="hand"></div><p id="handHelp" class="help">召喚フェイズでは、召喚するゴーレムとコストカードを順に選んでください。</p>
+    <h3 class="subhead">戦況ログ</h3><div id="log" class="log" aria-live="polite"></div>
+    <h3 class="subhead">共用山札</h3><div id="deckInfo" class="grave">山札：56枚</div>
+    <h3 class="subhead">墓地</h3><div id="grave" class="grave">墓地は空です。</div>
+  </section>
+</main>
+<p class="footer-note">各ターンはドロー → ゴーレム移動 → クイーン移動 → 召喚。生存プレイヤー数に応じてゴーレムの最大移動回数が変わります。詳しいルールは「ルール」から確認できます。</p>
+
+<div id="rulesDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" style="position:fixed;inset:0;z-index:20;background:#07101ce8;overflow:auto;padding:18px;align-items:center;justify-content:center">
+  <div class="panel" style="max-width:720px;width:100%;margin:auto">
+    <h2 id="rulesTitle">クイーンズゴーレムのルール</h2>
+    <ol class="help" style="padding-left:22px">
+      <li>クイーンが倒されると、そのプレイヤーは脱落します。クイーンが中央マス（4行4列）へ移動するか、自分のゴーレムを5体そろえると即勝利です。</li>
+      <li>各ターンはドロー → ゴーレム移動 → クイーン移動 → 召喚の順です。自分の最初のターンはクイーン移動を自動スキップします。</li>
+      <li>ゴーレムは上下左右に1マスずつ、生存プレイヤー4人なら最大2回、3人なら最大3回、2人なら最大4回移動できます。途中で方向転換でき、敵を倒して残り回数があれば同じゴーレムで追加移動できます。駒を飛び越えることはできません。</li>
+      <li>クイーンは上下左右に1マス移動できます。中央へ入ると即勝利です。</li>
+      <li>召喚先はクイーンの周囲8マスの空きマスです。手札から召喚するカードとコストカードを1枚ずつ選びます。コストの数値は召喚カードの数値の半分以上（端数切り上げ）が必要です。手札が6枚以上で合法的に召喚できる場合、最初の1体は強制召喚です。</li>
+      <li>ゴーレム同士は、スートが同じなら数値に関係なく攻撃側が勝ちます。スートが異なる場合は、攻撃側の数値が相手以上なら攻撃側が勝ちます。それ以外は攻撃できません。</li>
+      <li>毎ターン共用山札から1枚引きます。ドローできなくなるとゲーム終了し、盤上のゴーレム数、数値合計、手番順で勝者を決めます。</li>
+    </ol>
+    <div class="buttons"><button id="closeRules" class="btn primary">閉じる</button></div>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+  const socket = io();
+  const $ = (id) => document.getElementById(id);
+  let roomInfo = null;
+  let gameState = null;
+  let noticeTimer = null;
+  const SUIT_SYMBOL = {spades:'♠',hearts:'♥',clubs:'♣',diamonds:'♦'};
+  const SUIT_COLOR = {spades:'#34465e',hearts:'#d94b5c',clubs:'#22936d',diamonds:'#397bd3'};
+  const PHASE = {setup:'準備',draw:'ドロー',golemMove:'ゴーレム移動',queenMove:'クイーン移動',summon:'召喚',over:'終了'};
+
+  function showNotice(message, type='success') {
+    const el = $('notice');
+    el.textContent = message;
+    el.className = `notice show ${type}`;
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { el.className = 'notice'; }, 5000);
+  }
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function playerName() { return $('playerName').value.trim().slice(0,16) || 'プレイヤー'; }
+  function currentSeatIsMine() { return !!gameState && gameState.seat === gameState.turn; }
+
+  $('createRoom').addEventListener('click', () => socket.emit('create-room', {name: playerName()}));
+  $('joinRoom').addEventListener('click', () => socket.emit('join-room', {name: playerName(), code: $('joinCode').value}));
+  $('joinCode').addEventListener('input', () => { $('joinCode').value = $('joinCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5); });
+  $('startGame').addEventListener('click', () => socket.emit('start-game'));
+  $('leaveRoom').addEventListener('click', () => { socket.emit('leave-room'); roomInfo = null; gameState = null; renderVisibility(); });
+  $('exitGame').addEventListener('click', () => { socket.emit('leave-room'); roomInfo = null; gameState = null; renderVisibility(); showNotice('ルームを退出しました。'); });
+  $('copyCode').addEventListener('click', async () => {
+    if (!roomInfo?.code) return;
+    try { await navigator.clipboard.writeText(roomInfo.code); showNotice('ルームコードをコピーしました。'); }
+    catch { $('joinCode').value = roomInfo.code; $('joinCode').focus(); showNotice('コードを入力欄に表示しました。コピーしてください。'); }
+  });
+  $('skipBtn').addEventListener('click', () => socket.emit('game-action', {type:'skip'}));
+  $('rulesBtn').addEventListener('click', () => { $('rulesDialog').classList.remove('hidden'); $('rulesDialog').style.display='flex'; });
+  $('closeRules').addEventListener('click', () => { $('rulesDialog').classList.add('hidden'); $('rulesDialog').style.display='none'; });
+
+  socket.on('connect', () => { $('serverPill').textContent = 'サーバー接続済み'; $('serverPill').classList.add('live'); });
+  socket.on('disconnect', () => { $('serverPill').textContent = '再接続中…'; $('serverPill').classList.remove('live'); showNotice('サーバーとの接続が切れました。再接続を試みています。','error'); });
+  socket.on('server-status', () => { $('serverPill').textContent = 'サーバー接続済み'; });
+  socket.on('notice', (data) => showNotice(data?.message || '通知があります。', data?.type || 'success'));
+  socket.on('room-info', (data) => { roomInfo = data; renderRoomInfo(); renderVisibility(); });
+  socket.on('game-state', (data) => { gameState = data; renderVisibility(); renderGame(); });
+
+  function renderRoomInfo() {
+    if (!roomInfo) return;
+    $('roomLobby').classList.remove('hidden');
+    $('roomCode').textContent = roomInfo.code;
+    $('activeRoomCode').textContent = roomInfo.code;
+    $('roomPlayers').innerHTML = '';
+    for (let seat=0; seat<4; seat++) {
+      const player = roomInfo.players.find((p) => p.seat === seat);
+      const li = document.createElement('li');
+      if (player) {
+        li.innerHTML = `<span><span class="seat-label">席 ${seat+1}</span><strong>${escapeHtml(player.name)}</strong>${player.host?' <span class="small muted">ホスト</span>':''}</span><span class="status-text">${player.connected?'参加中':'切断'}</span>`;
+      } else {
+        li.innerHTML = `<span><span class="seat-label">席 ${seat+1}</span>CPU</span><span class="status-text">対戦開始後に参加</span>`;
+      }
+      $('roomPlayers').appendChild(li);
+    }
+    const connected = roomInfo.players.filter((p) => p.connected).length;
+    $('lobbyHint').textContent = roomInfo.started ? '対戦中です。' : `${connected}人が参加中です。空いている席は対戦開始後にCPUが担当します。`;
+    $('startGame').disabled = roomInfo.started || roomInfo.yourSeat !== roomInfo.hostSeat;
+    $('startGame').textContent = roomInfo.started ? '対戦中' : (roomInfo.yourSeat === roomInfo.hostSeat ? '対戦開始' : 'ホストの開始を待っています');
+  }
+
+  function renderVisibility() {
+    const started = !!(roomInfo?.started && gameState?.started);
+    $('lobbyPanel').classList.toggle('hidden', started);
+    $('gamePanel').classList.toggle('hidden', !started);
+    $('actionPanel').classList.toggle('hidden', !started);
+    if (!roomInfo) $('roomLobby').classList.add('hidden');
+  }
+
+  function renderGame() {
+    if (!gameState?.started) return;
+    const mine = currentSeatIsMine();
+    $('turnPill').textContent = gameState.over ? '終了' : `${gameState.turnNumber||0}ターン目 · ${gameState.currentPlayer}の手番`;
+    $('phasePill').textContent = PHASE[gameState.phase] || gameState.phase;
+    const phaseTitle = {
+      golemMove:'ゴーレム移動フェイズ', queenMove:'クイーン移動フェイズ', summon:'召喚フェイズ', over:'ゲーム終了'
+    };
+    $('phaseTitle').textContent = gameState.over ? (gameState.winner || 'ゲーム終了') : (phaseTitle[gameState.phase] || '行動を準備しています');
+    $('instruction').textContent = instructionText(gameState, mine);
+    $('skipBtn').disabled = !mine || !gameState.canSkip || gameState.busy || gameState.over;
+    $('skipBtn').textContent = gameState.forcedSummon ? '召喚必須（手札6枚以上）' : gameState.phase === 'summon' ? '召喚をスキップ' : gameState.phase === 'golemMove' ? 'ゴーレム移動をスキップ' : 'クイーン移動をスキップ';
+    $('handCount').textContent = `(${gameState.hand.length}枚)`;
+    $('handHelp').textContent = handHelpText(gameState, mine);
+    renderPlayers(); renderBoard(); renderHand(); renderLog(); renderGrave();
+    const endBanner = $('endBanner');
+    if (gameState.over) {
+      endBanner.classList.remove('hidden');
+      endBanner.innerHTML = `<strong>${escapeHtml(gameState.winner || 'ゲーム終了')}</strong><div>${escapeHtml(gameState.endText || '')}</div><div class="small muted">${escapeHtml(gameState.endTurnCount || '')}</div>`;
+    } else endBanner.classList.add('hidden');
+  }
+
+  function instructionText(s, mine) {
+    if (s.over) return '対戦が終了しました。盤面と戦況ログを確認できます。';
+    if (s.busy) return 'CPUが盤面を確認し、行動を選んでいます。';
+    if (!mine) return `${s.currentPlayer}の手番です。行動が終わるまでお待ちください。`;
+    if (s.phase === 'golemMove') return `自分のゴーレム1体を選び、上下左右に最大${s.movementLimit}マス（1マスずつ）移動させてください。途中で方向転換できます。駒は飛び越えられません。`;
+    if (s.phase === 'queenMove') return '自分のクイーンを上下左右に1マス移動するか、スキップしてください。中央マスに入ると即勝利です。';
+    if (s.phase === 'summon') return s.forcedSummon ? '【強制召喚】手札からゴーレムとコストを選び、緑色の空きマスをクリックしてください。' : 'ゴーレムにするカードとコストカードを順に選び、クイーンの周囲8マスの緑色の空きマスをクリックしてください。';
+    return 'ゲームを進行しています。';
+  }
+  function handHelpText(s, mine) {
+    if (!mine) return '手番プレイヤー以外は手札を操作できません。';
+    if (s.phase !== 'summon') return '手札は召喚フェイズに操作できます。';
+    if (s.hand.length < 2) return '手札が1枚以下のため召喚できません。';
+    if (s.selectedCard && s.selectedCostCard) return '召喚カードとコストカードを選択しました。盤面の緑色のマスをクリックしてください。';
+    if (s.selectedCard) {
+      const card = s.hand.find((x) => x.uid === s.selectedCard);
+      return `召喚カード ${card ? `${card.rank}${SUIT_SYMBOL[card.suit]}` : ''} を選択中です。数値 ${card ? Math.ceil(card.value/2) : ''} 以上のコストカードを選んでください。`;
+    }
+    return '召喚するカードを選んでください。続けてコストカードを選択します。';
+  }
+
+  function renderPlayers() {
+    $('players').innerHTML = '';
+    gameState.players.forEach((p) => {
+      const d = document.createElement('div');
+      const active = p.id === gameState.turn && !gameState.over;
+      d.className = 'player' + (active ? ' active' : '') + (!p.alive ? ' out' : '');
+      const status = !p.alive ? `脱落（第${p.eliminatedOnTurn ?? '?'}ターン目）` : (p.isHuman ? 'プレイヤー' : 'CPU');
+      d.innerHTML = `<strong><i class="dot" style="background:${SUIT_COLOR[p.suit] || '#8795a5'}"></i>${escapeHtml(p.name)} ${SUIT_SYMBOL[p.suit] || ''}</strong><small>${status} · 手札 ${p.handCount}枚 · ゴーレム ${p.golemCount}体</small>`;
+      $('players').appendChild(d);
+    });
+  }
+
+  function renderBoard() {
+    const byCell = new Map(gameState.board.map((p) => [`${p.r},${p.c}`, p]));
+    const legal = new Set((gameState.legalMoves || []).map((p) => `${p.r},${p.c}`));
+    const summon = new Set((gameState.summonCells || []).map((p) => `${p.r},${p.c}`));
+    $('board').innerHTML = '';
+    for (let r=0; r<7; r++) for (let c=0; c<7; c++) {
+      const k = `${r},${c}`;
+      const p = byCell.get(k);
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell' + (r===3&&c===3 ? ' center-goal' : '');
+      cell.setAttribute('aria-label', `${r+1}行${c+1}列${p ? `、${p.ownerName}の${p.type==='queen'?'クイーン':'ゴーレム'+p.rank}` : ''}`);
+      if (p) {
+        const piece = document.createElement('div');
+        piece.className = `piece ${p.type==='queen'?'queen':''} s-${p.suit}`;
+        piece.style.setProperty('--owner', SUIT_COLOR[p.suit] || '#52657a');
+        piece.innerHTML = `<span class="rank">${escapeHtml(p.rank)}</span><span class="suit">${SUIT_SYMBOL[p.suit] || ''}</span><span class="owner-mark">${escapeHtml(p.ownerName)}</span>`;
+        cell.appendChild(piece);
+      }
+      if (gameState.selectedPiece && gameState.selectedPiece.r===r && gameState.selectedPiece.c===c) cell.classList.add('selected');
+      if (legal.has(k)) cell.classList.add(p ? 'target' : 'legal');
+      else if (summon.has(k)) cell.classList.add('legal');
+      if (!gameState.over) cell.addEventListener('click', () => socket.emit('game-action', {type:'cell', r, c}));
+      $('board').appendChild(cell);
+    }
+  }
+
+  function renderHand() {
+    $('hand').innerHTML = '';
+    const enabled = currentSeatIsMine() && gameState.phase==='summon' && !gameState.busy && !gameState.over;
+    gameState.hand.forEach((card) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hand-card' + (['hearts','diamonds'].includes(card.suit) ? ' red' : '') + ((card.selected||card.selectedCost) ? ' selected' : '');
+      b.innerHTML = `<span>${escapeHtml(card.rank)}</span><span class="small-suit">${SUIT_SYMBOL[card.suit] || ''}</span>`;
+      b.title = `${card.rank}${SUIT_SYMBOL[card.suit] || ''}`;
+      b.disabled = !enabled;
+      b.addEventListener('click', () => socket.emit('game-action', {type:'card', uid:card.uid}));
+      $('hand').appendChild(b);
+    });
+    if (!gameState.hand.length) $('hand').innerHTML = '<span class="help">表示できる手札はありません。</span>';
+  }
+
+  function renderLog() {
+    $('log').innerHTML = '';
+    gameState.logs.slice(0,35).forEach((line) => {
+      const p = document.createElement('p');
+      p.textContent = line;
+      $('log').appendChild(p);
+    });
+  }
+  function renderGrave() {
+    $('deckInfo').textContent = `共用山札：${gameState.deckCount}枚`;
+    $('grave').textContent = gameState.grave.length ? gameState.grave.map((card) => `${SUIT_SYMBOL[card.suit] || ''}${card.rank}（${card.ownerName}）`).join('　') : '墓地は空です。';
+  }
+
+  renderVisibility();
+})();
+</script>
+</body>
+</html>
