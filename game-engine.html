@@ -71,6 +71,8 @@ let networkHumanSeats=new Set([0]);
 let networkPlayerNames={};
 function isHumanTurn(){return !cpuBattleMode&&(networkMode?networkHumanSeats.has(turn):turn===0);}
 let lastLoggedMovementLimit='';
+let cpuStateHistory=new Map();
+function cpuBoardHash(){return board.filter(p=>!p.dead).map(p=>p.owner+':'+p.type+':'+p.suit+p.rank+'@'+p.r+','+p.c).sort().join(';');}
 const $=id=>document.getElementById(id);
 const boardEl=$('board');
 const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -102,7 +104,7 @@ function golemValueTotal(owner){return board.filter(x=>!x.dead&&x.owner===owner&
 const GOLEM_VICTORY_COUNT=5;
 function checkGolemVictory(owner){if(!players?.[owner]?.alive||golemCount(owner)<GOLEM_VICTORY_COUNT||over)return false;addLog(`${players[owner].name}はゴーレムを${GOLEM_VICTORY_COUNT}体そろえたため、強制勝利！`);finishGame(owner,`盤上にゴーレムが${GOLEM_VICTORY_COUNT}体そろいました。`);return true;}
 function checkAnyGolemVictory(){const winner=alivePlayers().find(p=>golemCount(p.id)>=GOLEM_VICTORY_COUNT);return winner?checkGolemVictory(winner.id):false;}
-function initGame(cpuOnly=false){cpuBattleMode=!!cpuOnly;$('spadeLegend').textContent=cpuBattleMode?'♠ CPU 1':'♠ プレイヤー';$('heartLegend').textContent=cpuBattleMode?'♥ CPU 2':'♥ CPU 1';$('clubLegend').textContent=cpuBattleMode?'♣ CPU 3':'♣ CPU 2';$('diamondLegend').textContent=cpuBattleMode?'♦ CPU 4':'♦ CPU 3';$('ruleControlSummary').textContent=cpuBattleMode?'CPU4人対戦では、♠・♥・♣・♦の4席すべてをCPUが操作します。クイーンを失うと脱落し、中央到達またはゴーレム5体で勝利します。':'プレイヤーは♠️、CPUは❤️・♣️・♦️のクイーンを操作します。クイーンを失うと脱落し、中央到達またはゴーレム5体で勝利します。';$('newGame').textContent='人間対CPU';turnSerial++;board=[];grave=[];sharedDeck=[];logs=[];actionTurnNumber=0;selectedPiece=null;selectedCard=null;selectedCostCard=null;hasMoved=false;movedUnitUids=new Set();continuingMove=null;cpuContinuationPlanningUid=null;busy=false;over=false;lastLoggedMovementLimit='';movedQueenThisTurn=false;centerVictoryOwner=null;forcedSummonDone=false;turn=0;phase='golemMove';
+function initGame(cpuOnly=false){cpuBattleMode=!!cpuOnly;$('spadeLegend').textContent=cpuBattleMode?'♠ CPU 1':'♠ プレイヤー';$('heartLegend').textContent=cpuBattleMode?'♥ CPU 2':'♥ CPU 1';$('clubLegend').textContent=cpuBattleMode?'♣ CPU 3':'♣ CPU 2';$('diamondLegend').textContent=cpuBattleMode?'♦ CPU 4':'♦ CPU 3';$('ruleControlSummary').textContent=cpuBattleMode?'CPU4人対戦では、♠・♥・♣・♦の4席すべてをCPUが操作します。クイーンを失うと脱落し、中央到達またはゴーレム5体で勝利します。':'プレイヤーは♠️、CPUは❤️・♣️・♦️のクイーンを操作します。クイーンを失うと脱落し、中央到達またはゴーレム5体で勝利します。';$('newGame').textContent='人間対CPU';turnSerial++;board=[];grave=[];sharedDeck=[];logs=[];actionTurnNumber=0;selectedPiece=null;selectedCard=null;selectedCostCard=null;hasMoved=false;movedUnitUids=new Set();continuingMove=null;cpuContinuationPlanningUid=null;busy=false;over=false;lastLoggedMovementLimit='';movedQueenThisTurn=false;centerVictoryOwner=null;forcedSummonDone=false;cpuStateHistory=new Map();turn=0;phase='golemMove';
  players=SUITS.map((s,i)=>({id:i,suit:s,name:cpuBattleMode?`CPU ${i+1}`:(networkMode?(networkPlayerNames[i]||`CPU ${i+1}`):(i===0?'あなた':'CPU '+i)),alive:true,deck:[],hand:[],turnsTaken:0,eliminatedOnTurn:null,pos:[[6,3],[3,6],[0,3],[3,0]][i]}));
  let pool=[];SUITS.forEach(s=>RANKS.forEach(rank=>{for(let copy=0;copy<2;copy++)pool.push({suit:s,rank,value:rank==='A'?1:Number(rank),uid:Math.random().toString(36).slice(2)})}));shuffle(pool);
  players.forEach((p,i)=>{p.hand=pool.slice(i*2,i*2+2).map(plainCard)});sharedDeck=pool.slice(8).map(plainCard);
@@ -468,506 +470,242 @@ async function runCpu(token){
  const owner=turn,p=players[owner];if(!p||!p.alive||isHumanTurn()||over)return;
  const dist=(a,b)=>Math.abs(a.r-b.r)+Math.abs(a.c-b.c);
  const enemiesOf=who=>board.filter(x=>!x.dead&&x.owner!==who&&players[x.owner].alive);
- const hasLegalSummonPair=who=>{
+
+ // Memoize summon pair checks per player for this turn to keep thinking fast.
+ const pairCache=new Map();
+ const hasLegalSummonPairCached=who=>{
+  if(pairCache.has(who))return pairCache.get(who);
   const hand=players[who]?.hand||[];
   const canPair=cards=>cards.length>=2&&cards.some(card=>cards.some(cost=>canPaySummonCost(card,cost)));
-  if(canPair(hand))return true;
-  // The opponent draws at the start of their next turn. Include any unseen draw
-  // that could complete a legal summon pair, so the CPU does not step into danger
-  // merely because the opponent's current hand is temporarily short of a pair.
-  if(sharedDeck.length){
-   for(const draw of sharedDeck){if(canPair([...hand,draw]))return true;}
-  }
-  return false;
- };
- // Forecast whether an enemy queen can move and then summon a golem from beside its new position
- // on a square from which the summoned golem could reach targetQueen.
- const queenCanSetUpGolemCapture=(enemyOwner,targetQueen)=>{
-  if(!targetQueen||!players[enemyOwner]?.alive||enemyOwner===targetQueen.owner||!hasLegalSummonPair(enemyOwner))return false;
-  // Summoning is available even if the queen does not move this turn.
-  if(legalSummonCells(enemyOwner).some(cell=>canGolemReachTargetFromCell(cell,targetQueen,null,enemyOwner)))return true;
-  const movers=board.filter(piece=>!piece.dead&&piece.owner===enemyOwner&&piece.type==='queen');
-  for(const mover of movers){
-   const oldR=mover.r,oldC=mover.c;
-   for(const dest of movableTargets(mover)){
-    // This forecast focuses on empty landing squares; direct captures are evaluated separately.
-    if(pieceAt(dest.r,dest.c))continue;
-    mover.r=dest.r;mover.c=dest.c;
-    const possibleMovedUnits=new Set([mover.uid]);
-    const canSummonAttack=legalSummonCells(enemyOwner,possibleMovedUnits).some(cell=>canGolemReachTargetFromCell(cell,targetQueen,null,enemyOwner));
-    mover.r=oldR;mover.c=oldC;
-    if(canSummonAttack)return true;
+  let res=canPair(hand);
+  if(!res&&sharedDeck.length){
+   for(const draw of sharedDeck){
+    if(hand.some(h=>canPaySummonCost(h,draw)||canPaySummonCost(draw,h))){res=true;break;}
    }
-   mover.r=oldR;mover.c=oldC;
   }
+  pairCache.set(who,res);
+  return res;
+ };
+
+ const queenCanSetUpGolemCapture=(enemyOwner,targetQueen)=>{
+  if(!targetQueen||!players[enemyOwner]?.alive||enemyOwner===targetQueen.owner||!hasLegalSummonPairCached(enemyOwner))return false;
+  if(legalSummonCells(enemyOwner).some(cell=>canGolemReachTargetFromCell(cell,targetQueen,null,enemyOwner)))return true;
+  const eq=queenOf(enemyOwner);
+  if(!eq)return false;
+  const oldR=eq.r,oldC=eq.c;
+  for(const dest of movableTargets(eq)){
+   if(pieceAt(dest.r,dest.c))continue;
+   eq.r=dest.r;eq.c=dest.c;
+   const ok=legalSummonCells(enemyOwner).some(cell=>canGolemReachTargetFromCell(cell,targetQueen,null,enemyOwner));
+   eq.r=oldR;eq.c=oldC;
+   if(ok)return true;
+  }
+  eq.r=oldR;eq.c=oldC;
   return false;
  };
+
  const canDefeat=(attacker,target)=>{
   if(!attacker||!target)return false;
-  if(target.type==='queen')return true;
-  if(attacker.type==='queen')return true;
+  if(target.type==='queen'||attacker.type==='queen')return true;
   return canGolemDefeatGolem(attacker,target);
  };
- const attackValue=(attacker,target)=>{
-  if(target.type==='queen')return 1000;
-  const bounty=0;
-  if(attacker.type==='queen'){
-   const nearby=enemiesOf(owner).filter(e=>e.uid!==target.uid&&dist(e,attacker)===1).length;
-   return 19+target.value*1.2-nearby*11+bounty;
+
+ const evaluatePosition=()=>{
+  const q=queenOf(owner);
+  if(!q)return -1e9;
+  let score=0;
+  const enemies=enemiesOf(owner);
+  const own=board.filter(x=>!x.dead&&x.owner===owner);
+  const ownGolems=own.filter(x=>x.type==='golem');
+  const aliveList=alivePlayers();
+  const aliveCount=aliveList.length;
+
+  // 1. Queen survival & mobility
+  let directThreats=0,nearThreats=0,summonThreats=0;
+  for(const e of enemies){
+   if(attackTargets(e).some(t=>t.uid===q.uid)||(e.type==='golem'&&canGolemCaptureQueenAfterCapture(e,q))){
+    directThreats++;
+   }else if(canThreatenTargetNextTurn(e,q)){
+    nearThreats++;
+   }else if(e.type==='queen'&&queenCanSetUpGolemCapture(e.owner,q)){
+    summonThreats++;
+   }
   }
-  if(attacker.value>=target.value){
-   const afterThreats=enemiesOf(owner).filter(e=>e.uid!==target.uid&&dist(e,attacker)===1&&canDefeat(e,attacker)).length;
-   const matchupBonus=attacker.value>=target.value?14:16;
-   return matchupBonus+target.value*1.6-afterThreats*5+bounty;
+  score-=directThreats*380000;
+  score-=nearThreats*11000;
+  score-=summonThreats*550;
+
+  const openExits=neighbours(q).filter(n=>!pieceAt(n.r,n.c)).length;
+  score+=openExits*16;
+  if(openExits===0)score-=4500;
+  else if(openExits===1)score-=1000;
+  else if(openExits===2)score-=180;
+
+  // Center win awareness for enemy queens
+  const centerR=Math.floor(N/2),centerC=Math.floor(N/2);
+  for(const rival of aliveList){
+   if(rival.id===owner)continue;
+   const eq=queenOf(rival.id);
+   if(eq){
+    const cd=Math.abs(eq.r-centerR)+Math.abs(eq.c-centerC);
+    if(cd===1)score-=32000;
+    else if(cd===2)score-=1800;
+    else if(cd===3)score-=250;
+   }
+   const gc=golemCount(rival.id);
+   if(gc>=4){
+    score-=hasLegalSummonOptionNow(rival.id)?45000:(hasLegalSummonPairCached(rival.id)?15000:3500);
+   }else if(gc===3&&hasLegalSummonPairCached(rival.id)){
+    score-=900;
+   }
   }
-  if(isSameSuit(attacker.suit,target.suit))return 15+target.value*1.4+bounty;
-  return -Infinity;
- };
- const evaluatePosition=(excludedEnemyUids=[])=>{
-  const excluded=new Set(excludedEnemyUids);
-  let score=0;const q=queenOf(owner),enemies=enemiesOf(owner).filter(e=>!excluded.has(e.uid)),own=board.filter(x=>!x.dead&&x.owner===owner);
-  if(q){
-   const immediateQueenThreatIds=new Set();
+
+  // 2. Material, vulnerability & tactical pressure
+  for(const g of ownGolems){
+   score+=44+g.value*4.2;
    for(const e of enemies){
-    const direct=attackTargets(e).some(t=>t.uid===q.uid)||
-     (e.type==='golem'&&dist(e,q)<=movementAllowanceFor(e)&&canGolemCaptureQueenAfterCapture(e,q));
-    if(direct)immediateQueenThreatIds.add(e.uid);
-   }
-   const qThreats=immediateQueenThreatIds.size;
-   // Queen survival dominates small positional gains and even non-winning captures.
-   // Include routes where an enemy golem captures another golem before reaching the queen.
-   score-=qThreats*220000;
-   const qNearThreats=enemies.filter(e=>!immediateQueenThreatIds.has(e.uid)&&canThreatenTargetNextTurn(e,q)).length;
-   // A threat that requires repositioning is important, but the queen still gets a turn to respond.
-   score-=qNearThreats*9000;
-   // Specifically avoid the enemy-queen move + summon + attack combo, usually possible
-   // from Manhattan distance 3 when 3-4 players remain. Direct queen attack threats are
-   // already evaluated separately; only add this penalty when no direct move-to-attack exists.
-   const queenSummonThreats=enemies.filter(e=>{
-    if(e.type!=='queen')return false;
-    const directNow=attackTargets(e).some(t=>t.uid===q.uid);
-    const directAfterMove=canThreatenTargetNextTurn(e,q);
-    return !directNow&&!directAfterMove&&queenCanSetUpGolemCapture(e.owner,q);
-   }).length;
-   // A possible summon-and-attack setup is a future warning, not an immediate capture.
-   score-=queenSummonThreats*250;
-   const enemyGolems=enemies.filter(e=>e.type==='golem');
-   const nearestGolem=enemyGolems.length?Math.min(...enemyGolems.map(e=>dist(e,q))):8;
-   score+=Math.min(nearestGolem,8)*0.9;
-   const enemyQueens=players.filter(x=>x.alive&&x.id!==owner).map(x=>queenOf(x.id)).filter(eq=>eq&&!excluded.has(eq.uid));
-   if(enemyQueens.length){
-    const nearestQueen=Math.min(...enemyQueens.map(eq=>dist(eq,q)));
-    score+=(8-Math.min(nearestQueen,8))*0.10;
-   }
-   const openExits=neighbours(q).filter(n=>!pieceAt(n.r,n.c)).length;
-   // Avoid self-trapping the queen behind our own formation. A queen with no exits
-   // is often doomed even when no enemy can capture it immediately.
-   score+=openExits*7;
-   if(openExits===0)score-=2200;
-   else if(openExits===1)score-=520;
-   else if(openExits===2)score-=130;
-   // Opponent queens one step from the centre represent a near-immediate alternate win.
-   const centerR=Math.floor(N/2),centerC=Math.floor(N/2);
-   const enemyQueensForCenter=players.filter(x=>x.alive&&x.id!==owner).map(x=>queenOf(x.id)).filter(Boolean);
-   for(const enemyQueen of enemyQueensForCenter){
-    const centerDistance=Math.abs(enemyQueen.r-centerR)+Math.abs(enemyQueen.c-centerC);
-    if(centerDistance===1)score-=28000;
-    else if(centerDistance===2)score-=1600;
-    else if(centerDistance===3)score-=250;
-   }
-  }
-  // Stop opponents who are one summon away from the five-golem instant win.
-  // This penalty changes sharply when a candidate move captures one of their golems.
-  for(const rival of players){
-   if(!rival.alive||rival.id===owner)continue;
-   const count=golemCount(rival.id);
-   if(count>=4){
-    const summonReady=hasLegalSummonOptionNow(rival.id);
-    score-=summonReady?42000:(hasLegalSummonPair(rival.id)?14000:3500);
-   }else if(count===3&&hasLegalSummonPair(rival.id))score-=850;
-  }
-  for(const piece of own.filter(x=>x.type==='golem')){
-   const enemyQueens=players.filter(x=>x.alive&&x.id!==owner).map(x=>queenOf(x.id)).filter(eq=>eq&&!excluded.has(eq.uid));
-   if(enemyQueens.length){const dq=Math.min(...enemyQueens.map(eq=>dist(piece,eq)));score+=(8-Math.min(dq,8))*0.10;}
-   const enemyGolems=enemies.filter(e=>e.type==='golem');
-   if(enemyGolems.length){const de=Math.min(...enemyGolems.map(e=>dist(piece,e)));score+=(7-Math.min(de,7))*0.05;}
-   for(const e of enemies){
-    const d=dist(piece,e);
-    const canCapturePiece=attackTargets(e).some(t=>t.uid===piece.uid);
-    if(canCapturePiece)score-=38+piece.value*3.2;
-    // Do not let golems drift into the centre just because enemies are closer there.
-    // Account for the immediate danger of enemy queens and winning enemy golems.
-    if(d===1){
-     if(e.type==='queen')score-=50+piece.value*1.2;
-     else if(canDefeat(e,piece))score-=18+piece.value*0.7;
-     else score-=2;
-    }else if(d===2&&(piece.r===e.r||piece.c===e.c)){
-     if(e.type==='queen')score-=8+piece.value*0.3;
-     else if(canDefeat(e,piece))score-=4;
+    if(attackTargets(e).some(t=>t.uid===g.uid)){
+     score-=(34+g.value*3.6);
+    }else if(dist(g,e)===2&&(g.r===e.r||g.c===e.c)&&canDefeat(e,g)){
+     score-=6;
     }
    }
-  }
-  for(const piece of own)for(const target of attackTargets(piece)){
-   if(excluded.has(target.uid))continue;
-   if(canDefeat(piece,target)){
-    const val=attackValue(piece,target);if(Number.isFinite(val))score+=Math.max(0,Math.min(30,val))*0.28;
+   for(const t of attackTargets(g)){
+    if(t.type==='queen')score+=800;
+    else if(canDefeat(g,t))score+=12+t.value*1.5;
    }
   }
-  // No center bonus: position scoring is based on tactical factors only.
+  for(const e of enemies){
+   if(e.type==='golem')score-=(34+e.value*3.4);
+  }
+
+  // 3. Endgame encirclement & hunting
+  const enemyQueens=aliveList.filter(x=>x.id!==owner).map(x=>queenOf(x.id)).filter(Boolean);
+  if(enemyQueens.length){
+   let bestTargetScore=-Infinity;
+   for(const eq of enemyQueens){
+    const eqExits=neighbours(eq).filter(n=>!pieceAt(n.r,n.c)).length;
+    const eqGolems=golemCount(eq.owner);
+    let tScore=(4-eqExits)*20-eqGolems*14;
+    for(const g of ownGolems){
+     const d=dist(g,eq);
+     tScore+=(12-Math.min(d,12))*(aliveCount<=2?7.0:3.2);
+     if(d<=movementLimitForAlivePlayers())tScore+=12;
+    }
+    if(tScore>bestTargetScore)bestTargetScore=tScore;
+   }
+   score+=bestTargetScore;
+  }
+
+  score+=p.hand.length*4;
   return score;
  };
- // Estimate risk after a queen captures an enemy queen.
- // In this ruleset the attacking queen moves onto the captured queen's square,
- // so evaluate that destination rather than its original square.
- const queenCaptureRisk = (attacker,target) => {
-  const result={direct:0,forecast:0,distanceRisk:0};
-  if(!attacker||attacker.type!=='queen'||!target||target.type!=='queen')return result;
-  const targetPlayer=players[target.owner],wasAlive=targetPlayer.alive;
-  const oldPosition={r:attacker.r,c:attacker.c};
-  const targetPosition={r:target.r,c:target.c};
-  const removed=board.filter(x=>x.owner===target.owner&&!x.dead).map(piece=>({piece,dead:piece.dead}));
-  removed.forEach(x=>x.piece.dead=true);targetPlayer.alive=false;
-  attacker.r=targetPosition.r;attacker.c=targetPosition.c;
-  for(const enemy of enemiesOf(owner)){
-   if(enemy.type==='queen'){
-    const d=Math.abs(enemy.r-attacker.r)+Math.abs(enemy.c-attacker.c);
-    if(d<5)result.distanceRisk+=5-d;
-   }
-   if(attackTargets(enemy).some(t=>t.uid===attacker.uid)){result.direct++;continue;}
-   if(canThreatenTargetNextTurn(enemy,attacker))result.forecast++;
-  }
-  attacker.r=oldPosition.r;attacker.c=oldPosition.c;
-  removed.forEach(x=>x.piece.dead=x.dead);targetPlayer.alive=wasAlive;
-  return result;
- };
- const canSetUpImmediateQueenCaptureBySummon = (movedPiece) => {
-  if(!movedPiece||movedPiece.dead||movedPiece.type!=='queen'||p.hand.length<2)return null;
-  const hasLegalPair=p.hand.length>=2&&p.hand.some(card=>p.hand.some(cost=>canPaySummonCost(card,cost)));
-  if(!hasLegalPair)return null;
-  const enemyQueens=enemiesOf(owner).filter(e=>e.type==='queen');
-  if(!enemyQueens.length)return null;
-  const hypotheticalMovedUnits=new Set(movedUnitUids);hypotheticalMovedUnits.add(movedPiece.uid);
-  const cells=legalSummonCells(owner,hypotheticalMovedUnits);
-  for(const targetQueen of enemyQueens){
-   const cell=cells.find(c=>canGolemReachTargetFromCell(c,targetQueen,null,owner));
-   if(cell)return {targetQueen,cell};
-  }
-  return null;
- };
- // MOVE phase: evaluate golem and queen candidates together, then move exactly one unit.
- // Approach points are modest, while immediate and foreseeable danger is heavily penalized.
- await sleep(180);if(token!==turnSerial||over)return;
+
  const chooseBestMove=(type,forcedPieceUid=null)=>{
   const ownPieces=board.filter(x=>x.owner===owner&&!x.dead&&x.type===type&&(!forcedPieceUid||x.uid===forcedPieceUid));
   if(!ownPieces.length)return null;
+
   if(type==='queen'){
    const queenPiece=ownPieces[0];
    const centerDest=movableTargets(queenPiece).find(dest=>isCenter(dest.r,dest.c));
    if(centerDest)return {piece:queenPiece,dest:centerDest,score:Infinity,type,centerWin:true};
   }
-  const enemies=enemiesOf(owner);
-  const enemyQueens=players.filter(x=>x.alive&&x.id!==owner).map(x=>queenOf(x.id)).filter(Boolean);
-  const baseline=evaluatePosition();let best=null;let bestScore=baseline+0.08;let fallbackBest=null;let fallbackScore=-Infinity;let unsafeFallbackBest=null;let unsafeFallbackScore=-Infinity;
-  const currentQueen=type==='queen'?queenOf(owner):null;
-  const currentQueenThreats=currentQueen?(()=>{
-   const threatened=new Set();
-   for(const e of enemiesOf(owner)){
-    const direct=attackTargets(e).some(t=>t.uid===currentQueen.uid)||(e.type==='golem'&&canGolemCaptureQueenAfterCapture(e,currentQueen));
-    const canThreaten=canThreatenTargetNextTurn(e,currentQueen);
-    if(direct||canThreaten)threatened.add(e.uid);
-    else if(e.type==='queen'&&queenCanSetUpGolemCapture(e.owner,currentQueen))threatened.add(e.uid);
-   }
-   return threatened.size;
-  })():0;
-  // Emergency queen retreat: compare current danger and every legal destination
-  // with the same threat model. This is deliberately evaluated before generic
-  // positional bonuses, so centre/approach bonuses cannot outweigh a clear escape.
-  if(type==='queen'){
-   const queenPiece=ownPieces[0];
-   const safeImmediateQueenCapture=attackTargets(queenPiece).some(t=>{
-    // Capturing an ordinary golem is not automatically a safe response to a
-    // threatened queen. Only an actually safe elimination of an enemy queen
-    // should cancel the emergency-retreat check here.
-    if(t.type!=='queen')return false;
-    const risk=queenCaptureRisk(queenPiece,t);
-    return risk.direct===0&&risk.forecast===0&&risk.distanceRisk===0;
-   });
-   const assessQueenDanger=()=>{
-    let direct=0,moveThreat=0,summonThreat=0,queenDistanceRisk=0;
-    const q=queenOf(owner);
-    if(!q)return {direct:999,moveThreat:0,summonThreat:0,queenDistanceRisk:999,risk:99999999};
-    for(const enemy of enemiesOf(owner)){
-     // A queen closer than five Manhattan squares is treated as a strategic
-     // danger even when it cannot capture immediately. This anticipates the
-     // movement-limit jump that can happen as soon as any player is eliminated.
-     if(enemy.type==='queen'){
-      const queenDistance=dist(enemy,q);
-      if(queenDistance<5)queenDistanceRisk+=5-queenDistance;
-     }
-     if(attackTargets(enemy).some(t=>t.uid===q.uid)||(enemy.type==='golem'&&canGolemCaptureQueenAfterCapture(enemy,q))){direct++;continue;}
-     if(canThreatenTargetNextTurn(enemy,q)){moveThreat++;continue;}
-     if(enemy.type==='queen'&&queenCanSetUpGolemCapture(enemy.owner,q))summonThreat++;
-    }
-    // Queen safety matters from the opening, and distance under five is a
-    // strong warning in every player-count state, not just an endgame concern.
-    const aliveCount=players.filter(player=>player.alive).length;
-    // Stronger queen defense: make foreseeable threats much more costly while 3-4 players remain.
-    // Keep the existing 1-vs-1 weights unchanged to avoid worsening endgame stalls.
-    const directWeight=aliveCount<=2?350000:aliveCount===3?360000:280000;
-    const moveWeight=aliveCount<=2?4500:aliveCount===3?5500:4500;
-    const summonWeight=aliveCount<=2?1000:aliveCount===3?1400:1000;
-    // Mere proximity to enemy queens is not a lethal threat; direct attack lines are handled separately.
-    const distanceWeight=4;
-    return {direct,moveThreat,summonThreat,queenDistanceRisk,risk:direct*directWeight+moveThreat*moveWeight+summonThreat*summonWeight+queenDistanceRisk*distanceWeight};
-   };
-   const currentDanger=assessQueenDanger();
-   // Before forcing an emergency retreat, check whether a queen move
-   // enables a safe move -> summon -> capture of an enemy queen. The previous
-   // retreat-first rule treated any possible enemy summon threat as a reason to
-   // retreat, even when the CPU could safely eliminate that threat this turn.
-   const safeSummonQueenCaptureExists=()=>{
-    const origin={r:queenPiece.r,c:queenPiece.c};
-    for(const dest of movableTargets(queenPiece)){
-     if(pieceAt(dest.r,dest.c))continue;
-     queenPiece.r=dest.r;queenPiece.c=dest.c;
-     const setup=canSetUpImmediateQueenCaptureBySummon(queenPiece);
-     if(!setup){queenPiece.r=origin.r;queenPiece.c=origin.c;continue;}
-     const targetOwner=setup.targetQueen.owner;
-     const targetPlayer=players[targetOwner],wasAlive=targetPlayer.alive;
-     const removed=board.filter(x=>x.owner===targetOwner&&!x.dead).map(piece=>({piece,dead:piece.dead}));
-     removed.forEach(x=>x.piece.dead=true);targetPlayer.alive=false;
-     // Only count threats remaining after the planned elimination. This prevents
-     // the target queen's own threat from incorrectly cancelling the capture plan.
-     let threatened=false;
-     for(const enemy of enemiesOf(owner)){
-      if(enemy.type==='queen'&&dist(enemy,queenPiece)<5){threatened=true;break;}
-      if(attackTargets(enemy).some(t=>t.uid===queenPiece.uid)||canThreatenTargetNextTurn(enemy,queenPiece)){
-       threatened=true;break;
-      }
-      if(enemy.type==='queen'&&queenCanSetUpGolemCapture(enemy.owner,queenPiece)){
-       threatened=true;break;
-      }
-     }
-     removed.forEach(x=>x.piece.dead=x.dead);targetPlayer.alive=wasAlive;
-     queenPiece.r=origin.r;queenPiece.c=origin.c;
-     if(!threatened)return true;
-    }
-    queenPiece.r=origin.r;queenPiece.c=origin.c;
-    return false;
-   };
-   const safeSummonQueenCapture=safeSummonQueenCaptureExists();
-   // Prioritize survival whenever a foreseeable threat exists and no safe queen
-   // capture is available. This already matters at 4 players because elimination
-   // can change movement limits before this CPU gets another turn.
-   const queenThreatScore=danger=>danger.direct*10000+danger.moveThreat*300+danger.summonThreat*50;
-   // Force retreat only when the queen can be captured during an opponent's next movement.
-   // Longer-term approach/summon threats stay in the normal position score.
-   if(!safeImmediateQueenCapture&&!safeSummonQueenCapture&&currentDanger.direct>0){
-    let safest=null;
-    for(const dest of movableTargets(queenPiece)){
-     if(pieceAt(dest.r,dest.c))continue;
-     const old={r:queenPiece.r,c:queenPiece.c};queenPiece.r=dest.r;queenPiece.c=dest.c;
-     const danger=assessQueenDanger();
-     const position=evaluatePosition()+neighbours(queenPiece).filter(n=>!pieceAt(n.r,n.c)).length*0.9;
-     queenPiece.r=old.r;queenPiece.c=old.c;
-     if(!safest||danger.risk<safest.danger.risk||(danger.risk===safest.danger.risk&&position>safest.position)){
-      safest={dest,danger,position};
-     }
-    }
-    // If the queen is exposed, choose the safest legal square before pursuing
-    // setup attacks or generic positional improvements. Even when no square is
-    // perfectly safe, this minimises the immediate threat rather than standing still.
-    if(safest&&queenThreatScore(safest.danger)<queenThreatScore(currentDanger)){
-     // Prioritize escaping a concrete immediate/forecast attack, but do not spend
-     // every turn fleeing solely because another queen is nearby on the board.
-     // A direct queen capture is still scored higher and may take priority.
-     return {piece:queenPiece,dest:safest.dest,score:baseline+30000,type,emergency:true,dangerBefore:currentDanger.risk,dangerAfter:safest.danger.risk};
-    }
-   }
-  }
-  // Evaluate ordinary moves and single-target capture moves together.
+
+  const baseScore=evaluatePosition();
+  let best=null;
+  let bestScore=forcedPieceUid?-Infinity:(type==='queen'?baseScore-5:baseScore+0.05);
+  let fallback=null;
+  let fallbackScore=-Infinity;
+
+  const centerR=Math.floor(N/2),centerC=Math.floor(N/2);
+
   for(const piece of ownPieces){
    for(const dest of movableTargets(piece)){
     const old={r:piece.r,c:piece.c};
-    const captureTarget=pieceAt(dest.r,dest.c);
-    const capturedByCandidate=targetsCapturedByMove(piece,dest.r,dest.c);
-    const captureSnapshots=capturedByCandidate.map(victim=>({piece:victim,dead:victim.dead,owner:players[victim.owner],ownerAlive:players[victim.owner]?.alive,golemCountBefore:victim.type==='golem'?golemCount(victim.owner):0,label:victim.type==='queen'?'クイーン':cardText(victim)}));
-    for(const snapshot of captureSnapshots){snapshot.piece.dead=true;if(snapshot.piece.type==='queen'&&snapshot.owner)snapshot.owner.alive=false;}
-    piece.r=dest.r;piece.c=dest.c;
-    const eliminatedBoardSnapshots=[];
-    if(captureTarget?.type==='queen'){
-     const capturedOwner=captureTarget.owner;
-     // If play continues after the queen is captured, the defeated player's remaining golems leave the board.
-     if(players.filter(player=>player.alive).length>1){
-      for(const target of board.filter(g=>!g.dead&&g.type==='golem'&&g.owner===capturedOwner)){
-       eliminatedBoardSnapshots.push({piece:target,dead:target.dead});target.dead=true;
+    const analysis=analyzeMovePath(piece,dest.r,dest.c);
+    if(!analysis.valid)continue;
+    const victims=analysis.victims;
+    const snapshots=victims.map(v=>({
+     piece:v,dead:v.dead,owner:players[v.owner],ownerAlive:players[v.owner]?.alive,golemCountBefore:v.type==='golem'?golemCount(v.owner):0
+    }));
+    const elimGolems=[];
+    for(const s of snapshots){
+     s.piece.dead=true;
+     if(s.piece.type==='queen'&&s.owner){
+      s.owner.alive=false;
+      for(const g of board.filter(x=>!x.dead&&x.type==='golem'&&x.owner===s.piece.owner)){
+       elimGolems.push({piece:g,dead:g.dead});
+       g.dead=true;
       }
      }
     }
-    const directQueenTargets=type==='queen'?attackTargets(piece).filter(t=>t.type==='queen').sort((a,b)=>((networkMode&&networkHumanSeats.has(b.owner))?1:0)-((networkMode&&networkHumanSeats.has(a.owner))?1:0)):[];
-    const directCaptureTarget=directQueenTargets[0]||null;
-    const setup=type==='queen'&&!directCaptureTarget?canSetUpImmediateQueenCaptureBySummon(piece):null;
-    // Only remove an enemy from projected evaluation when its queen is captured by this move. A summon setup is potential counterplay, not a completed elimination.
-    const projectedCapture=directCaptureTarget||null;
-    const excludedIds=projectedCapture?[projectedCapture.uid]:[];
-    const projectedPlayer=projectedCapture?players[projectedCapture.owner]:null;
-    const projectedWasAlive=projectedPlayer?projectedPlayer.alive:false;
-    const maskedPieces=projectedCapture?board.filter(x=>x.owner===projectedCapture.owner&&!x.dead).map(piece=>({piece,dead:piece.dead})):[];
-    // Evaluate as if the planned capture succeeds: all pieces of that player are
-    // removed before scoring threats, not just the queen targeted by the attack.
-    if(projectedCapture){maskedPieces.forEach(x=>x.piece.dead=true);projectedPlayer.alive=false;}
-    const candidateEnemies=enemiesOf(owner);
-    const adjacentEnemies=candidateEnemies.filter(e=>attackTargets(e).some(t=>t.uid===piece.uid));
-    let score=evaluatePosition()+Math.random()*0.03;
-    // Keep queen-threat counts in the candidate's scope so the safety fallback can use them.
-    let directThreats=0,forecastThreats=0,queenSummonThreats=0;
-    // Value the directly captured piece.
-    for(const snapshot of captureSnapshots){
-     const victim=snapshot.piece;
-     score+=victim.type==='queen'?100000:(45+victim.value*3);
-     if(victim.type==='golem'){
-      if(snapshot.golemCountBefore>=4)score+=52000;
-      else if(snapshot.golemCountBefore>=3)score+=1800;
-      else if(snapshot.golemCountBefore>=2)score+=180;
+    piece.r=dest.r;piece.c=dest.c;
+
+    let score=evaluatePosition();
+    if(alivePlayers().length<=1)score+=1e8;
+
+    for(const s of snapshots){
+     if(s.piece.type==='queen')score+=500000;
+     else{
+      score+=60+s.piece.value*4;
+      if(s.golemCountBefore>=4)score+=52000;
+      else if(s.golemCountBefore>=3)score+=1800;
      }
     }
+
+    // Center & interior positioning for Queen
     if(type==='queen'){
-     // Avoid enemy queens when tactically necessary, but do not flee to the board edge solely because they are nearby.
-     let queenDistanceRisk=0;
-     for(const enemy of candidateEnemies){
-      if(enemy.type!=='queen')continue;
-      const d=dist(enemy,piece);
-      if(d<5)queenDistanceRisk+=5-d;
-     }
-     const safetyAliveCount=players.filter(player=>player.alive).length;
-     // Keep queen-to-queen distance as a mild preference, never stronger than concrete golem threats.
-     const queenDistanceWeight=4;
-     score-=queenDistanceRisk*queenDistanceWeight;
-     // Evaluate threats after a planned queen capture, but never let the planned attack
-     // erase threats posed by other players.
-     directThreats=0;forecastThreats=0;queenSummonThreats=0;
-     const threatenedEnemyIds=new Set();
-     for(const enemy of candidateEnemies){
-      if(attackTargets(enemy).some(t=>t.uid===piece.uid)||(enemy.type==='golem'&&canGolemCaptureQueenAfterCapture(enemy,piece))){directThreats++;threatenedEnemyIds.add(enemy.uid);continue;}
-      if(canThreatenTargetNextTurn(enemy,piece)){forecastThreats++;threatenedEnemyIds.add(enemy.uid);continue;}
-      if(enemy.type==='queen'&&queenCanSetUpGolemCapture(enemy.owner,piece)){queenSummonThreats++;threatenedEnemyIds.add(enemy.uid);}
-     }
-     const threatAliveCount=players.filter(player=>player.alive).length;
-     const directThreatWeight=threatAliveCount<=2?30000:threatAliveCount===3?30000:25000;
-     const forecastThreatWeight=threatAliveCount<=2?10000:threatAliveCount===3?12000:10000;
-     const summonThreatWeight=threatAliveCount<=2?400:threatAliveCount===3?500:400;
-     score-=directThreats*directThreatWeight;
-     score-=forecastThreats*forecastThreatWeight;
-     // This covers the key missed pattern: an enemy queen is 3 squares away, moves closer,
-     // summons a golem next to this queen, and captures it during the same turn.
-     score-=queenSummonThreats*summonThreatWeight;
-     const remainingThreats=threatenedEnemyIds.size;
-     if(currentQueenThreats>remainingThreats)score+=(currentQueenThreats-remainingThreats)*380;
-     const open=neighbours(piece).filter(n=>!pieceAt(n.r,n.c)).length;
-     score+=open*1.5;
-     const nearestEnemyQueen=enemyQueens.filter(q=>!excludedIds.includes(q.uid)).length?Math.min(...enemyQueens.filter(q=>!excludedIds.includes(q.uid)).map(q=>dist(piece,q))):8;
-     // Queen approach is a minor tie-breaker only when the destination is not threatened.
-     if(directThreats===0&&forecastThreats===0&&nearestEnemyQueen<8)score+=(8-Math.min(nearestEnemyQueen,8))*0.06;
-     // Reward a queen capture only when the queen's current attack position is reasonably safe.
-     // Successful attacks no longer move the attacker to the defeated queen's square.
-     if(directCaptureTarget){
-      if(directThreats===0&&forecastThreats===0&&queenSummonThreats===0)score+=620;
-      else if(directThreats===0&&forecastThreats===1&&queenSummonThreats===0)score+=15;
-     }else if(setup){
-      // A safe summon-and-capture combo is a concrete winning tactic, not merely
-      // an approach bonus. Reward it strongly, but only after remaining enemies
-      // have been checked for immediate counterplay.
-      if(directThreats===0&&forecastThreats===0&&queenSummonThreats===0)score+=1800;
-      // Do not reward the setup when another enemy can immediately threaten the queen.
-      else if(directThreats===0&&forecastThreats===1&&queenSummonThreats===0)score+=0;
-     }
-    } else {
-     // Prefer useful approach squares, especially squares that open an immediate attack.
-     const queenTargets=attackTargets(piece).filter(t=>t.type==='queen');
-     if(queenTargets.length)score+=5000;
-     else if(enemyQueens.length){
-      const before=Math.min(...enemyQueens.map(q=>dist(old,q)));
-      const after=Math.min(...enemyQueens.map(q=>dist(piece,q)));
-      // Give golems a clearer reason to advance on enemy queens, but only after
-      // evaluatePosition has charged for queen exposure and vulnerable golems.
-      score+=(before-after)*3.5;
-      if(after<=movementLimit(piece))score+=6;
-     }
-     // A queen-targeting move is tactical, but do not ignore other players waiting nearby.
-     const targetOwners=new Set(queenTargets.map(t=>t.owner));
-     const remainingEnemies=candidateEnemies.filter(e=>!targetOwners.has(e.owner));
-     const immediateCounterThreats=remainingEnemies.filter(e=>attackTargets(e).some(t=>t.uid===piece.uid)).length;
-     const nextTurnThreats=remainingEnemies.filter(e=>!attackTargets(e).some(t=>t.uid===piece.uid)&&canThreatenTargetNextTurn(e,piece)).length;
-     const vulnerable=adjacentEnemies.filter(e=>e.type==='golem'&&canDefeat(e,piece)).length;
-     score-=vulnerable*26;
-     score-=immediateCounterThreats*22;
-     score-=nextTurnThreats*5;
-     // Opponents with three or more golems are emerging threats. Approach their
-     // golems when a real attack is possible; urgency rises sharply at four because
-     // the opponent is one summon away from the five-golem instant win.
-     const threatGolems=candidateEnemies.filter(e=>e.type==='golem'&&golemCount(e.owner)>=3);
-     for(const threat of threatGolems){
-      const count=golemCount(threat.owner),before=dist(old,threat),after=dist(piece,threat);
-      const canBeatThreat=type==='queen'||canGolemDefeatGolem(piece,threat);
-      const approachWeight=count>=4?48:25;
-      const adjacencyWeight=count>=4?360:190;
-      if(after<before)score+=(before-after)*approachWeight;
-      if(after===1&&canBeatThreat)score+=adjacencyWeight;
-     }
-    }
-    // Encourage queen positioning toward the central winning square; summoning is available after the queen phase whether it moved or not.
-    if(type==='queen'){
-     const centerR=Math.floor(N/2),centerC=Math.floor(N/2);
      const beforeCenter=Math.abs(old.r-centerR)+Math.abs(old.c-centerC);
      const afterCenter=Math.abs(piece.r-centerR)+Math.abs(piece.c-centerC);
-     // The centre is a real victory objective; give steady progress toward it meaningful weight.
-     score+=(beforeCenter-afterCenter)*120;
-     // Avoid drifting along the outer rim. Interior squares provide more routes and reduce corner traps.
+     score+=(beforeCenter-afterCenter)*110;
      const edgeDepth=Math.min(piece.r,piece.c,N-1-piece.r,N-1-piece.c);
-     score+=edgeDepth*25;
+     score+=edgeDepth*20;
     }
-    const handCanSummonForMove=p.hand.some(card=>p.hand.some(cost=>canPaySummonCost(card,cost)));
-    if(handCanSummonForMove&&type==='queen'){
-     const candidateCells=legalSummonCells(owner,new Set([piece.uid]));
-     const usefulTargets=new Set();
-     const hasSummonCardForTarget=(cell,target)=>p.hand.some(card=>
-      p.hand.some(cost=>canPaySummonCost(card,cost))&&
-      (target.type==='queen'||canGolemDefeatGolem(card,target))&&
-      canGolemReachTargetFromCell(cell,target,card,owner)
-     );
-     for(const cell of candidateCells){
-      for(const enemy of candidateEnemies){
-       if(hasSummonCardForTarget(cell,enemy))usefulTargets.add(enemy.uid);
+
+    // Repetition penalty: discourage oscillating back into previously visited board states.
+    const h=cpuBoardHash();
+    const seenCount=cpuStateHistory.get(h)||0;
+    if(seenCount>0)score-=seenCount*120;
+
+    // Lookahead for capture continuation
+    const spent=analysis.path?analysis.path.length-1:1;
+    const rem=movementAllowanceFor(piece)-spent;
+    if(piece.type==='golem'&&victims.length>0&&rem>0&&alivePlayers().length>1){
+     continuingMove={uid:piece.uid,remaining:rem};
+     cpuContinuationPlanningUid=piece.uid;
+     let bestFollow=0;
+     for(const fDest of movableTargets(piece)){
+      const fTarget=pieceAt(fDest.r,fDest.c);
+      if(fTarget&&fTarget.owner!==owner){
+       bestFollow=Math.max(bestFollow,fTarget.type==='queen'?500000:50+fTarget.value*3);
       }
      }
-     // Reward actionable summon lanes without making queen movement preferable when unsafe.
-     score+=Math.min(20,usefulTargets.size*4.5);
+     continuingMove=null;
+     cpuContinuationPlanningUid=null;
+     score+=bestFollow*0.8;
     }
+
+    score+=Math.random()*0.02;
+
     piece.r=old.r;piece.c=old.c;
-    if(projectedCapture){maskedPieces.forEach(x=>x.piece.dead=x.dead);projectedPlayer.alive=projectedWasAlive;}
-    for(const snapshot of captureSnapshots){snapshot.piece.dead=snapshot.dead;if(snapshot.owner)snapshot.owner.alive=snapshot.ownerAlive;}
-    for(const snapshot of eliminatedBoardSnapshots)snapshot.piece.dead=snapshot.dead;
-    // Treat forecast and summon threats as unsafe too; choose an actually safer queen destination whenever one exists.
-    if(type==='queen'&&directThreats>0){
-     if(score>unsafeFallbackScore){unsafeFallbackScore=score;unsafeFallbackBest={piece,dest,score};}
-    }else{
-     if(score>fallbackScore){fallbackScore=score;fallbackBest={piece,dest,score};}
-     if(score>bestScore)bestScore=score,best={piece,dest,score};
+    for(const g of elimGolems)g.piece.dead=g.dead;
+    for(const s of snapshots){
+     s.piece.dead=s.dead;
+     if(s.owner)s.owner.alive=s.ownerAlive;
     }
+
+    if(score>fallbackScore){fallbackScore=score;fallback={piece,dest,score};}
+    if(score>bestScore){bestScore=score;best={piece,dest,score};}
    }
   }
-  // Queen movement is an independent action every turn. If no move clears the baseline, choose the least-bad legal queen move when one exists.
-  if(!best&&fallbackBest){
-   const handCanSummon=type==='queen'&&p.hand.length>=2&&p.hand.some(card=>p.hand.some(cost=>canPaySummonCost(card,cost)));
-   if(type==='queen'||handCanSummon||forcedPieceUid)best=fallbackBest;
-  }
-  if(!best&&!fallbackBest&&type==='queen'&&unsafeFallbackBest)best=unsafeFallbackBest;
+
+  if(!best&&type==='queen'&&fallback&&fallbackScore>baseScore-1)best=fallback;
   return best?{...best,type}:null;
  };
- // CPU turn order: move one golem, skip queen movement on the player's first turn (otherwise move one square), then summon.
+
  const executeCpuMove=(candidate,allowGolemContinuation=false)=>{
   if(!candidate||over)return false;
-  const {piece,dest,type}=candidate;
+  const {piece,dest}=candidate;
   const firstAllowance=movementLimit(piece);
   const fromR=piece.r,fromC=piece.c;
   const initialAnalysis=analyzeMovePath(piece,dest.r,dest.c);
@@ -984,8 +722,9 @@ async function runCpu(token){
   if(capturedBeforeMove.length){
    const victimsText=capturedBeforeMove.map(v=>`${players[v.owner].name}の${v.label}`).join('、');
    addLog(`${p.name}は${movingLabel}を${movementDetail(fromR,fromC,piece.r,piece.c,movePath)}して、${victimsText}を倒した。`);
-  }else if(candidate.emergency)addLog(`${p.name}はクイーンを${movementDetail(fromR,fromC,piece.r,piece.c,movePath)}して退避（危険度 ${candidate.dangerBefore} → ${candidate.dangerAfter}）。`);
-  else addLog(`${p.name}は${movingLabel}を${movementDetail(fromR,fromC,piece.r,piece.c,movePath)}。`);
+  }else{
+   addLog(`${p.name}は${movingLabel}を${movementDetail(fromR,fromC,piece.r,piece.c,movePath)}。`);
+  }
   if(over||!allowGolemContinuation||piece.type!=='golem'||piece.dead)return true;
   let remaining=Math.max(0,firstAllowance-(movePath?movePath.length-1:1));
   const firstWasCapture=capturedBeforeMove.length>0;
@@ -999,6 +738,7 @@ async function runCpu(token){
     const followPath=followAnalysis.path;
     const followSpent=followPath?followPath.length-1:0;
     if(!followAnalysis.valid||followSpent<1||followSpent>remaining){cpuContinuationPlanningUid=null;break;}
+    if(followAnalysis.victims.length===0&&follow.score<=evaluatePosition()+1){cpuContinuationPlanningUid=null;break;}
     const followVictims=followAnalysis.victims.map(victim=>({owner:victim.owner,label:victim.type==='queen'?'クイーン':cardText(victim)}));
     const followMoved=movePiece(piece,follow.dest.r,follow.dest.c,false);
     cpuContinuationPlanningUid=null;
@@ -1034,99 +774,56 @@ async function runCpu(token){
  }else{
   const queenCandidate=chooseBestMove('queen');
   if(queenCandidate)executeCpuMove(queenCandidate,false);
-  else addLog(`${p.name}はクイーンを移動せず、クイーン移動をスキップした（移動可能なマスがない）。`);
+  else addLog(`${p.name}はクイーンを移動せず、クイーン移動をスキップした。`);
  }
  if(over){busy=false;render();return;}
 
  phase='summon';render();
  await sleep(120);if(token!==turnSerial||over)return;
  addLog(`${p.name}は召喚フェイズへ。クイーンの移動有無にかかわらず、上下左右・斜め1マス（周囲8マス）に召喚できる。`);
- // SUMMON is always available after the queen phase; it is optional and can repeat until one card or fewer remains.
  const q=queenOf(owner);
  if(p.hand.length<2){
   addLog(`${p.name}は手札が1枚以下のため召喚できず、召喚をスキップした。`);
  }else if(q){
   let madeAnySummon=false;
   while(!over&&p.hand.length>=2&&queenOf(owner)){
-   const currentQueen=queenOf(owner);
    const cells=legalSummonCells(owner);
-   const ownGolems=board.filter(x=>!x.dead&&x.owner===owner&&x.type==='golem');
-   const currentEnemies=enemiesOf(owner);
-   const nearbyQueenThreat=currentEnemies.some(e=>dist(e,currentQueen)<=2);
-   const immediateQueenThreatIds=(q,enemyList)=>{
-    const ids=new Set();
-    if(!q)return ids;
-    // Summon previews use direct threats only for speed; chain threats are checked
-    // during movement evaluation where the queen's survival decision is made.
-    for(const e of enemyList){if(attackTargets(e).some(t=>t.uid===q.uid))ids.add(e.uid);}
-    return ids;
-   };
-   const baseQueenThreatIds=immediateQueenThreatIds(currentQueen,currentEnemies);
+   if(!cells.length)break;
+   const baseEval=evaluatePosition();
    let best=null;
-   for(const card of p.hand)for(const cost of p.hand){
-    if(!canPaySummonCost(card,cost))continue;
-    for(const dest of cells){
-     let utility=card.value*0.72-cost.value*0.58;
-     // Never block the centre with our own summoned golem: a queen must be able to enter it to win.
-     if(isCenter(dest.r,dest.c))utility-=100000;
-     utility+=ownGolems.length===0?8:ownGolems.length===1?4.5:ownGolems.length===2?1:ownGolems.length===3?-4:-7;
-     const exitsAfter=neighbours(currentQueen).filter(n=>!(n.r===dest.r&&n.c===dest.c)&&!pieceAt(n.r,n.c)).length;
-     utility+=exitsAfter===0?-10:exitsAfter===1?-5:exitsAfter===2?-2:0;
-     let localTarget=false;
-     let stopThreat=false;
-     const qDistToEnemyQueen=currentEnemies.filter(e=>e.type==='queen').map(e=>dist(currentQueen,e));
-     const qDistHere=currentEnemies.filter(e=>e.type==='queen').map(e=>dist(dest,e));
-     if(qDistToEnemyQueen.length&&Math.min(...qDistToEnemyQueen)<=4){
-      const before=Math.min(...qDistToEnemyQueen),after=Math.min(...qDistHere);
-      if(after<before)utility-=18;
-     }
-     for(const e of currentEnemies){
-      const d=dist(dest,e);
-      if(canGolemReachTargetFromCell(dest,e,card,owner)){
-       localTarget=true;
-       if(e.type==='queen')utility+=10000;
-       else if(card.value>=e.value)utility+=13+e.value*0.75;
-       else if(isSameSuit(card.suit,e.suit))utility+=14+e.value*0.8;
-       else utility-=7;
-       if(e.type==='golem'&&golemCount(e.owner)>=3){
-        const count=golemCount(e.owner);
-        const canChallenge=canGolemDefeatGolem(card,e);
-        if(canChallenge){stopThreat=true;utility+=count>=4?35:18;}
+   for(const card of p.hand){
+    for(const cost of p.hand){
+     if(!canPaySummonCost(card,cost))continue;
+     for(const dest of cells){
+      const preview={...card,type:'golem',owner,r:dest.r,c:dest.c,dead:false,uid:`__sp_${owner}_${card.uid}_${dest.r}_${dest.c}`};
+      board.push(preview);
+      let utility=evaluatePosition()-baseEval;
+      if(isCenter(dest.r,dest.c))utility-=100000;
+      utility-=cost.value*2.8;
+      let stopThreat=false;
+      for(const e of enemiesOf(owner)){
+       if(canGolemReachTargetFromCell(dest,e,card,owner)){
+        if(e.type==='queen')utility+=450;
+        else if(canDefeat(card,e)){
+         utility+=25+e.value*2;
+         if(golemCount(e.owner)>=4)stopThreat=true;
+        }
        }
-      }else if(d===2){
-       if(e.type==='queen')utility+=2.2;
-       else if(canGolemDefeatGolem(card,e))utility+=1.1;
       }
-      if(canGolemReachTargetFromCell(dest,e,card,owner)&&e.type==='golem'&&card.value<e.value&&!isSameSuit(e.suit,card.suit))utility-=3.5;
+      board.pop();
+      utility+=Math.random()*0.02;
+      if(!best||utility>best.utility)best={card,cost,dest,utility,stopThreat};
      }
-     if(nearbyQueenThreat)utility+=2.5;
-     const nearestEnemy=currentEnemies.length?Math.min(...currentEnemies.map(e=>dist(dest,e))):8;
-     utility-=Math.max(0,nearestEnemy-2)*0.55*Math.max(0,ownGolems.length-1);
-     // A newly summoned golem is still a piece that can be captured immediately.
-     // Preview it on the board and score both its own vulnerability and any new
-     // capture-after-capture route it opens toward our queen.
-     const preview={...card,type:'golem',owner,r:dest.r,c:dest.c,dead:false,uid:`__summon_preview_${owner}_${card.uid}_${dest.r}_${dest.c}`};
-     board.push(preview);
-     let golemThreats=0;
-     for(const e of currentEnemies){
-      if(attackTargets(e).some(t=>t.uid===preview.uid))golemThreats++;
-     }
-     const projectedQueenThreatIds=immediateQueenThreatIds(queenOf(owner),currentEnemies);
-     board.pop();
-     utility-=golemThreats*(15+card.value*1.2);
-     for(const threatId of projectedQueenThreatIds){if(!baseQueenThreatIds.has(threatId))utility-=12000;}
-     for(const threatId of baseQueenThreatIds){if(!projectedQueenThreatIds.has(threatId))utility+=240;}
-     utility+=Math.random()*0.025;
-     if(!best||utility>best.utility)best={card,cost,dest,utility,localTarget,stopThreat};
     }
    }
    if(!best){
     if(!madeAnySummon)addLog(`${p.name}は合法的な召喚先またはカードの組み合わせがないため、召喚をスキップした。`);
     break;
    }
-   const threshold=ownGolems.length===0?-1:ownGolems.length===1?2:ownGolems.length===2?6:ownGolems.length===3?15:22;
    const forcedSummon=mustForceSummon(owner);
-   const shouldSummon=forcedSummon||best.stopThreat||ownGolems.length>=4||(best.utility>=threshold&&(ownGolems.length<3||best.localTarget||nearbyQueenThreat));
+   const ownGolemsCount=golemCount(owner);
+   const threshold=ownGolemsCount===0?-50:ownGolemsCount===1?5:ownGolemsCount===2?15:25;
+   const shouldSummon=forcedSummon||best.stopThreat||ownGolemsCount>=4||best.utility>=threshold;
    if(!shouldSummon){
     if(!madeAnySummon)addLog(`${p.name}は召喚をスキップし、カードを温存した。`);
     else addLog(`${p.name}は追加召喚をスキップし、残りのカードを温存した。`);
@@ -1141,6 +838,10 @@ async function runCpu(token){
    if(p.hand.length<2){addLog(`${p.name}は手札が${p.hand.length}枚になったため、召喚を終了した。`);break;}
   }
  }else addLog(`${p.name}はクイーンがいないため召喚できない。`);
+
+ const finalHash=cpuBoardHash();
+ cpuStateHistory.set(finalHash,(cpuStateHistory.get(finalHash)||0)+1);
+
  if(over){busy=false;return;}
  if(alivePlayers().length<=1){busy=false;finishGame();return;}
  busy=false;resolveTurnEnd(owner);render();
