@@ -541,16 +541,30 @@ async function runCpu(token){
   else if(openExits===1)score-=1000;
   else if(openExits===2)score-=180;
 
-  // Center win awareness for enemy queens
+  // Center win awareness & active interception for enemy queens rushing (3,3)
   const centerR=Math.floor(N/2),centerC=Math.floor(N/2);
+  const moveLim=movementLimitForAlivePlayers();
   for(const rival of aliveList){
    if(rival.id===owner)continue;
    const eq=queenOf(rival.id);
    if(eq){
     const cd=Math.abs(eq.r-centerR)+Math.abs(eq.c-centerC);
     if(cd===1)score-=32000;
-    else if(cd===2)score-=1800;
-    else if(cd===3)score-=250;
+    else if(cd===2)score-=2400;
+    else if(cd===3)score-=350;
+    if(cd<=2){
+     // Reward golems that can intercept this queen or cover its next step toward (3,3)
+     const nextSteps=neighbours(eq).filter(n=>Math.abs(n.r-centerR)+Math.abs(n.c-centerC)<cd);
+     for(const g of ownGolems){
+      const dg=dist(g,eq);
+      score+=(10-Math.min(dg,10))*(cd===1?90:45);
+      if(dg<=moveLim)score+=(cd===1?450:220);
+      for(const ns of nextSteps){
+       const dn=dist(g,ns);
+       if(dn<=moveLim)score+=(cd===1?350:180);
+      }
+     }
+    }
    }
    const gc=golemCount(rival.id);
    if(gc>=4){
@@ -801,9 +815,19 @@ async function runCpu(token){
       if(isCenter(dest.r,dest.c))utility-=100000;
       utility-=cost.value*2.8;
       let stopThreat=false;
+      const cR=Math.floor(N/2),cC=Math.floor(N/2);
       for(const e of enemiesOf(owner)){
+       if(e.type==='queen'){
+        const ecd=Math.abs(e.r-cR)+Math.abs(e.c-cC);
+        if(ecd<=2){
+         stopThreat=true;
+         const dToEq=dist(dest,e);
+         utility+=(10-Math.min(dToEq,10))*35;
+         if(dToEq<=movementLimitForAlivePlayers())utility+=300;
+        }
+       }
        if(canGolemReachTargetFromCell(dest,e,card,owner)){
-        if(e.type==='queen')utility+=450;
+        if(e.type==='queen'){utility+=450;stopThreat=true;}
         else if(canDefeat(card,e)){
          utility+=25+e.value*2;
          if(golemCount(e.owner)>=4)stopThreat=true;
